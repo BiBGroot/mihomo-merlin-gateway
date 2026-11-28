@@ -1,31 +1,31 @@
 # Architecture
 
-## 数据面
+## Data plane
 
-1. Merlin 的 `BYPASS_PBR` 链只标记后台选中的源设备。
-2. `ip rule` 把标记流量交给独立路由表，下一跳为 Debian 网关。
-3. Debian nftables 根据规则/全局设备集合转入 Mihomo 的 7895/7896 TPROXY 监听器。
-4. 私网、组播、链路本地地址在两端都提前返回，不进入代理。
-5. 已建立的入站 DNAT 回包在 Merlin 端优先 RETURN，继续使用原始 NAT/conntrack 路径。
-6. 被选设备的普通 TCP/UDP 53 查询由 Merlin 的 `BYPASS_DNS` 链 DNAT 至 Debian `1053`；MASQUERADE 保证 DNS 响应返回 Merlin 完成反向 NAT。
+1. Merlin's `BYPASS_PBR` chain marks traffic only from source devices selected in the management interface.
+2. An `ip rule` sends marked traffic to a dedicated routing table whose next hop is the Debian gateway.
+3. On Debian, nftables directs traffic to Mihomo's port `7895` or `7896` TPROXY listener according to the rule-mode and global-mode device sets.
+4. Private, multicast, and link-local destinations return early on both systems and never enter the proxy path.
+5. Return traffic from established inbound DNAT connections returns early on Merlin, preserving the original NAT and conntrack path.
+6. Merlin's `BYPASS_DNS` chain DNATs ordinary TCP and UDP port 53 queries from selected devices to Debian port `1053`. MASQUERADE ensures that DNS replies return through Merlin for reverse NAT.
 
-## 控制面
+## Control plane
 
-- Flask/Gunicorn 管理端只通过本机 Mihomo Controller 管理配置。
-- 配置先经过 Mihomo `-t` 校验，再原子替换；失败恢复上一次配置。
-- Merlin 使用 Basic Auth 读取设备策略并上报健康状态。
-- nmap 使用 ARP discovery，不进行端口扫描。
-- 线路和 DNS 质量历史存储在 SQLite；逐设备流量、DNS 包、当前出口分布、加密 DNS 与 UDP 443 由 nftables 和 Controller 实时汇总；审计与 Fail-open 使用 JSONL。
+- The Flask/Gunicorn management service manages Mihomo only through the local Controller endpoint.
+- A generated configuration must pass `mihomo -t` validation before it is replaced atomically; a failed application restores the previous configuration.
+- Merlin uses HTTP Basic authentication to retrieve device policies and report health state.
+- nmap performs ARP-based host discovery and does not scan ports.
+- SQLite stores line-quality and DNS-quality history. nftables and the Controller provide real-time per-device traffic, DNS packet counts, current egress distribution, encrypted-DNS observations, and UDP 443 observations. Audit and fail-open events use JSONL.
 
 ## Fail-open
 
-Merlin 在以下情况删除策略路由，使设备恢复主路由直连：
+Merlin removes policy routing and restores normal direct routing through the primary table when:
 
-- 凭据缺失
-- 网关健康检查失败
-- 策略获取失败
-- iptables/ipset 更新失败
-- DNS 定向规则更新失败
-- 策略路由安装失败
+- credentials are missing;
+- the gateway health check fails;
+- device policy retrieval fails;
+- an iptables or ipset update fails;
+- a DNS redirection rule update fails; or
+- policy-route installation fails.
 
-若网关在故障发生时不可达，故障原因保存在路由器状态文件中，连接恢复后补报。
+If the gateway is unreachable when a failure occurs, Merlin records the reason in the router state file and reports it after connectivity is restored.
