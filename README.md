@@ -218,7 +218,7 @@ sudo env \
   ./scripts/install-gateway.sh
 ```
 
-The installer creates runtime directories, generates a random controller secret and an 825-day self-signed certificate containing the gateway IP SAN, writes an initial DIRECT-only Mihomo configuration, and enables the service/timer units.
+On a first installation, the installer creates runtime directories, generates a random controller secret and an 825-day self-signed certificate containing the gateway IP SAN, writes an initial DIRECT-only Mihomo configuration, and enables the service/timer units. On later runs it updates the application, scripts, units, logging, sysctl, and site/Web environment files while preserving `settings.json`, the generated Mihomo configuration, device state, discovery state, and the existing TLS key pair. This makes the documented update procedure safe for an established gateway.
 
 Open `https://GATEWAY_IP:9091/`, verify the certificate address, and sign in. Add at least one manual server or subscription and save it before installing the Merlin script. Until then, no client is redirected.
 
@@ -276,7 +276,7 @@ Backups contain credentials and proxy configuration. Never commit them.
 
 ### Update
 
-Pull the new version, make a backup, inspect the diff, and rerun the applicable installer. Device selection and proxy settings are outside the repository.
+Pull the new version, make a backup, inspect the diff, and rerun the applicable installer. The Debian installer is intentionally idempotent for persistent runtime state: it preserves the controller secret, settings, generated Mihomo configuration, clients, device policy, and TLS key pair. It does refresh `site.env` and `web.env` from the supplied installation variables, so use the current address, interface, username, and password. The Merlin installer similarly refreshes its managed script, connection settings, credentials, and hooks without changing unrelated router configuration.
 
 ### Remove Merlin integration
 
@@ -335,6 +335,22 @@ docs/               architecture notes
 ```
 
 The check compiles Python, validates shell scripts, and rejects common private-key, subscription-token, and share-link patterns. GitHub Actions runs the same check on pushes and pull requests.
+
+## Project provenance and acknowledgements
+
+This repository was originally designed, deployed, diagnosed, documented, and published through a user-directed **ChatGPT/Codex** engineering session. ChatGPT/Codex remains the primary implementation and maintenance tool for the repository: it develops the Debian and Merlin integration, reviews live operating evidence, updates documentation, and prepares repository releases under the operator's direction. This is an explicit project provenance statement, not a claim that generated changes are automatically correct. Every deployment remains the administrator's responsibility and should be reviewed against the local network, firmware, kernel, Mihomo version, and law.
+
+Special thanks to:
+
+- **ChatGPT and Codex by OpenAI**, for the architecture, implementation, troubleshooting, UI work, documentation, and ongoing maintenance workflow used to create this repository.
+- **Mihomo / MetaCubeX**, whose transparent proxy engine, controller API, provider model, and rule formats form the gateway data plane.
+- **Asuswrt-Merlin**, for the router platform, JFFS hooks, firewall environment, and policy-routing foundation used on the router side.
+- **Debian**, **systemd**, **nftables**, **iptables**, **iproute2**, **dnsmasq**, **nmap**, **Flask**, and **Gunicorn**, which provide the operating-system and control-plane building blocks.
+- **Proxmox VE**, used to host the reference Debian gateway VM.
+- **Geist** and **Reicon**, used by the bilingual management UI.
+- **Chrome DevTools**, **Modern Web Guidance**, and the interface-design guidance used to validate and refine the management experience.
+
+No affiliation, endorsement, or warranty by these projects or vendors is implied. Their names identify the tools and open-source components used by the implementation.
 
 ## Disclaimer
 

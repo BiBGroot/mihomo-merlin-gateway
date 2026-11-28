@@ -5,6 +5,8 @@ BACKUP_DIR=/var/backups/mihomo-gateway
 STAMP=$(date +%Y%m%d-%H%M%S)
 TMP="$BACKUP_DIR/.mihomo-$STAMP.tar.gz.tmp"
 FINAL="$BACKUP_DIR/mihomo-$STAMP.tar.gz"
+MONITOR_DB=
+[ ! -f /var/lib/mihomo-gateway/monitor.db ] || MONITOR_DB=/var/lib/mihomo-gateway/monitor.db
 
 install -d -m 700 "$BACKUP_DIR"
 tar -czf "$TMP" \
@@ -18,7 +20,7 @@ tar -czf "$TMP" \
   /opt/mihomo-gateway/monitor.py \
   /opt/mihomo-gateway/discover.py \
   /opt/mihomo-gateway/web \
-  /var/lib/mihomo-gateway/monitor.db \
+  ${MONITOR_DB:+"$MONITOR_DB"} \
   /usr/local/sbin/mihomo-gateway-firewall \
   /etc/systemd/system/mihomo.service \
   /etc/systemd/system/mihomo-gateway-firewall.service \
@@ -27,8 +29,11 @@ tar -czf "$TMP" \
   /etc/systemd/system/mihomo-monitor.timer \
   /etc/systemd/system/mihomo-discovery.service \
   /etc/systemd/system/mihomo-discovery.timer \
+  /etc/systemd/system/mihomo-gateway-backup.service \
+  /etc/systemd/system/mihomo-gateway-backup.timer \
   /etc/logrotate.d/mihomo-gateway \
-  /etc/systemd/journald.conf.d/mihomo-gateway.conf
+  /etc/systemd/journald.conf.d/mihomo-gateway.conf \
+  /etc/sysctl.d/99-mihomo-gateway.conf
 mv "$TMP" "$FINAL"
 
 ls -1t "$BACKUP_DIR"/mihomo-*.tar.gz 2>/dev/null | sed -n '8,$p' | while IFS= read -r old; do

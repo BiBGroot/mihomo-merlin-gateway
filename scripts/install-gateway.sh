@@ -27,8 +27,10 @@ install -m 644 "$ROOT/gateway/config/mihomo-gateway-logrotate" /etc/logrotate.d/
 install -D -m 644 "$ROOT/gateway/config/mihomo-journald.conf" /etc/systemd/journald.conf.d/mihomo-gateway.conf
 install -m 644 "$ROOT/gateway/config/99-mihomo-gateway.conf" /etc/sysctl.d/99-mihomo-gateway.conf
 
-CONTROLLER_SECRET=$(openssl rand -hex 24)
-sed "s/generated-during-install/$CONTROLLER_SECRET/" "$ROOT/examples/settings.example.json" > /etc/mihomo-gateway/settings.json
+if [ ! -f /etc/mihomo-gateway/settings.json ]; then
+  CONTROLLER_SECRET=$(openssl rand -hex 24)
+  sed "s/generated-during-install/$CONTROLLER_SECRET/" "$ROOT/examples/settings.example.json" > /etc/mihomo-gateway/settings.json
+fi
 cat > /etc/mihomo-gateway/site.env <<EOF
 GATEWAY_IP=$GATEWAY_IP
 ROUTER_IP=$ROUTER_IP
@@ -39,18 +41,21 @@ cat > /etc/mihomo-gateway/web.env <<EOF
 WEB_AUTH_USER=$WEB_AUTH_USER
 WEB_AUTH_PASSWORD=$WEB_AUTH_PASSWORD
 EOF
-printf "RULE_DEVICES='192.0.2.1'\nGLOBAL_DEVICES='192.0.2.1'\n" > /etc/mihomo-gateway/devices.conf
-printf '[]\n' > /etc/mihomo-gateway/clients.json
+[ -f /etc/mihomo-gateway/devices.conf ] || printf "RULE_DEVICES='192.0.2.1'\nGLOBAL_DEVICES='192.0.2.1'\n" > /etc/mihomo-gateway/devices.conf
+[ -f /etc/mihomo-gateway/clients.json ] || printf '[]\n' > /etc/mihomo-gateway/clients.json
 chmod 600 /etc/mihomo-gateway/settings.json /etc/mihomo-gateway/web.env
 
-openssl req -x509 -newkey rsa:2048 -nodes -days 825 \
-  -keyout /etc/mihomo-gateway/tls/server.key \
-  -out /etc/mihomo-gateway/tls/server.crt \
-  -subj "/CN=$GATEWAY_IP/O=Mihomo Gateway" \
-  -addext "subjectAltName=IP:$GATEWAY_IP,DNS:mihomo-gateway.local"
+if [ ! -f /etc/mihomo-gateway/tls/server.key ] || [ ! -f /etc/mihomo-gateway/tls/server.crt ]; then
+  openssl req -x509 -newkey rsa:2048 -nodes -days 825 \
+    -keyout /etc/mihomo-gateway/tls/server.key \
+    -out /etc/mihomo-gateway/tls/server.crt \
+    -subj "/CN=$GATEWAY_IP/O=Mihomo Gateway" \
+    -addext "subjectAltName=IP:$GATEWAY_IP,DNS:mihomo-gateway.local"
+fi
 chmod 600 /etc/mihomo-gateway/tls/server.key
 
-cat > /etc/mihomo-gateway/config.yaml <<EOF
+if [ ! -f /etc/mihomo-gateway/config.yaml ]; then
+  cat > /etc/mihomo-gateway/config.yaml <<EOF
 allow-lan: false
 mode: rule
 log-level: info
@@ -67,6 +72,7 @@ listeners:
   - {name: tproxy-global, type: tproxy, listen: 0.0.0.0, port: 7896, udp: true, proxy: DIRECT}
 rules: [MATCH,DIRECT]
 EOF
+fi
 
 python3 -m py_compile /opt/mihomo-gateway/gateway.py /opt/mihomo-gateway/monitor.py /opt/mihomo-gateway/discover.py
 sysctl --system >/dev/null

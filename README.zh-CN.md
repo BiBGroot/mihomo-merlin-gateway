@@ -187,7 +187,7 @@ sudo env \
   ./scripts/install-gateway.sh
 ```
 
-安装器会创建运行目录、随机 Controller secret、包含网关 IP SAN 的 825 天自签证书、初始 DIRECT-only 配置及相关 systemd 服务。
+首次安装时，安装器会创建运行目录、随机 Controller secret、包含网关 IP SAN 的 825 天自签证书、初始 DIRECT-only 配置及相关 systemd 服务。后续重复执行时，只更新应用、脚本、systemd 单元、日志、sysctl 以及站点/Web 环境文件；保留 `settings.json`、生成后的 Mihomo 配置、设备策略、发现记录和现有 TLS 密钥对。因此可以按本文的更新流程安全维护已经投入使用的网关。
 
 打开 `https://GATEWAY_IP:9091/`，核对证书地址后登录。先添加至少一个手动服务器或订阅并保存，再安装 Merlin 脚本。此时尚无设备被接管。
 
@@ -240,6 +240,8 @@ cp -a /jffs/configs/mihomo-gateway.conf /jffs/configs/mihomo-gateway.conf.backup
 ```
 
 备份包含凭据和完整代理配置，禁止提交到公开仓库。
+
+更新时先拉取代码、执行备份并检查差异，然后重新运行对应安装器。Debian 安装器会保留 Controller secret、设置、生成后的 Mihomo 配置、客户端清单、设备策略和 TLS 密钥对；但会根据本次传入的变量刷新 `site.env` 与 `web.env`，因此必须继续提供当前正确的地址、接口、用户名和密码。Merlin 安装器会刷新其托管脚本、连接参数、凭据和启动钩子，不改动无关路由器配置。
 
 移除 Merlin：
 
@@ -294,6 +296,22 @@ docs/               架构资料
 ```
 
 该检查会编译 Python、检查 Shell 语法，并阻止常见私钥、订阅 token 和分享链接进入仓库。GitHub Actions 会在 push 和 pull request 时执行相同检查。
+
+## 项目来源与致谢
+
+本仓库最初由用户指挥 **ChatGPT/Codex** 完成方案设计、真实环境部署、故障诊断、代码实现、界面设计、文档整理和公开发布；后续也主要通过 ChatGPT/Codex 持续维护。这里明确记录这一项目来源，但不代表 AI 生成的改动天然正确。每次部署仍须由网络管理员结合实际网络、固件、内核、Mihomo 版本及所在地法律进行审核并承担责任。
+
+特别感谢：
+
+- **OpenAI 的 ChatGPT 与 Codex**：承担本仓库的架构设计、实现、排障、Web UI、文档和持续维护工作流。
+- **Mihomo / MetaCubeX**：提供透明代理核心、Controller API、Provider 模型及规则格式。
+- **Asuswrt-Merlin**：提供路由器平台、JFFS 钩子、防火墙环境和策略路由基础。
+- **Debian**、**systemd**、**nftables**、**iptables**、**iproute2**、**dnsmasq**、**nmap**、**Flask** 与 **Gunicorn**：构成系统和控制面的基础组件。
+- **Proxmox VE**：承载参考部署中的 Debian 网关虚拟机。
+- **Geist** 与 **Reicon**：用于中英文管理界面。
+- **Chrome DevTools**、**Modern Web Guidance** 以及所使用的界面设计指导：用于验证和改进管理体验。
+
+以上致谢仅说明所使用的工具与开源组件，不表示相关项目或厂商对本仓库提供背书、关联或担保。
 
 ## 免责声明
 

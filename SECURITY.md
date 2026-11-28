@@ -50,6 +50,10 @@ Do not include live credentials, complete configurations, subscription responses
 
 Provide the minimum reproduction necessary. Replace identifiers and addresses with documented examples and describe the affected component, version, expected behavior, and impact. Rotate any credential that may have been disclosed before reporting it.
 
+## AI-assisted maintenance
+
+This repository is primarily developed and maintained through user-directed ChatGPT/Codex sessions. Treat AI-generated code, commands, diagnosis, and documentation as reviewable engineering output rather than a security authority. Before deployment, inspect the exact diff, run `./scripts/check.sh`, verify that examples contain no live values, and validate the result on a non-critical client. Never provide a live secret to an Issue, pull request, screenshot, or public AI conversation. Rotate any secret that may have entered a public or third-party system.
+
 ## No warranty
 
 This software is provided without warranty. Transparent proxying and policy routing can interrupt network access or expose traffic when configured incorrectly. Maintain console access and recoverable backups while testing.
