@@ -181,7 +181,9 @@ def build_config(settings):
             "url": auto.get("url", "https://www.gstatic.com/generate_204"),
             "interval": int(auto.get("interval", 1800)),
             "tolerance": int(auto.get("tolerance", 80)),
-            "lazy": True,
+            # Auto is a continuously evaluated policy.  When lazy is enabled,
+            # changing the interval appears ineffective until the group is used.
+            "lazy": False,
         })
     selectable = (["MANUAL-AUTO"] if len(proxy_names) >= 2 else []) + proxy_names
     proxy_groups.append({"name": "PROXY", "type": "select", "proxies": selectable, "use": provider_names})
@@ -562,6 +564,7 @@ def state():
         settings=settings,
         runtime=runtime,
         auto_runtime=auto_runtime,
+        auto_active=runtime.get("now") == "MANUAL-AUTO",
         core=core,
         clients=load_clients(),
         providers=provider_nodes(),
