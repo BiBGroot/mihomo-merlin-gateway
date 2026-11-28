@@ -66,7 +66,7 @@ proxy-groups:
 listeners:
   - {name: tproxy-rule, type: tproxy, listen: 0.0.0.0, port: 7895, udp: true, proxy: DIRECT}
   - {name: tproxy-global, type: tproxy, listen: 0.0.0.0, port: 7896, udp: true, proxy: DIRECT}
-rules: [MATCH,DIRECT]
+rules: ["MATCH,DIRECT"]
 EOF
 fi
 

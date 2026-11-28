@@ -209,6 +209,20 @@ This repository contains no Mihomo binary, proxy node, subscription, credential,
 
 ## Installation
 
+Choose one deployment model:
+
+| Model | Client setup | Router changes | Intended use |
+| --- | --- | --- | --- |
+| OCI explicit proxy | Set HTTP/SOCKS proxy on each client or application | None | Any LAN with a Docker or Podman host |
+| PVE LXC plus Merlin | None on selected clients | Install the paired Merlin package | Transparent per-device routing |
+| Native Debian plus Merlin | None on selected clients | Install the Merlin scripts from this repository | Existing dedicated Debian gateway |
+
+### OCI container: explicit proxy for LAN clients
+
+The published image `ghcr.io/bibgroot/mihomo-merlin-gateway` exposes a rule-mode mixed proxy on port 7890, a global mixed proxy on port 7891, and the HTTPS management UI on port 9091. It uses ordinary container bridge networking and published host ports; it does not modify the host route table and does not need privileged mode.
+
+Follow [OCI container deployment](docs/container-deployment.md) for the host network model, firewall boundary, client configuration, persistent storage, and upgrade procedure.
+
 ### Release deployment: PVE LXC plus Merlin package
 
 GitHub Releases provide a paired, ready-to-install deployment for operators who use Proxmox VE:
@@ -235,7 +249,7 @@ Binary provenance and updates remain the administrator's responsibility.
 ### 2. Install Debian services
 
 ```sh
-git clone https://github.com/YOUR_ACCOUNT/mihomo-merlin-gateway.git
+git clone https://github.com/BiBGroot/mihomo-merlin-gateway.git
 cd mihomo-merlin-gateway
 
 sudo env \
@@ -254,9 +268,19 @@ Open `https://GATEWAY_IP:9091/`, verify the certificate address, and sign in. Ad
 
 ### 3. Install Merlin policy routing
 
-From a Merlin SSH session, with this repository available locally:
+Copy the router-side files from the cloned repository to Merlin:
 
 ```sh
+ssh admin@192.168.50.1 'mkdir -p /tmp/mihomo-merlin-gateway/scripts /tmp/mihomo-merlin-gateway/merlin'
+scp scripts/install-merlin.sh scripts/uninstall-merlin.sh \
+  admin@192.168.50.1:/tmp/mihomo-merlin-gateway/scripts/
+scp merlin/bypass-pbr admin@192.168.50.1:/tmp/mihomo-merlin-gateway/merlin/
+```
+
+Then open a Merlin SSH session and run:
+
+```sh
+cd /tmp/mihomo-merlin-gateway
 env \
   GATEWAY_IP=192.168.50.2 \
   WEB_AUTH_USER=admin \
@@ -353,9 +377,10 @@ gateway/scripts/    nftables and backup scripts
 gateway/systemd/    service and timer units
 gateway/config/     sysctl, logrotate, journald settings
 merlin/             Merlin policy-routing runtime
+container/          OCI image and runtime entrypoint
 scripts/            native install, PVE template build/setup, uninstall, checks
 examples/           secret-free examples
-docs/               architecture and PVE LXC deployment notes
+docs/               architecture, OCI, and PVE LXC deployment notes
 ```
 
 ## Development checks

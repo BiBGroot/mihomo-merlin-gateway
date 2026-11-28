@@ -1,0 +1,22 @@
+services:
+  gateway:
+    image: ghcr.io/bibgroot/mihomo-merlin-gateway:latest
+    build:
+      context: .
+      dockerfile: container/Dockerfile
+    container_name: mihomo-merlin-gateway
+    restart: unless-stopped
+    environment:
+      GATEWAY_IP: ${GATEWAY_IP}
+      WEB_AUTH_USER: ${WEB_AUTH_USER}
+      WEB_AUTH_PASSWORD: ${WEB_AUTH_PASSWORD}
+    ports:
+      - "9091:9091/tcp"
+      - "7890:7890/tcp"
+      - "7890:7890/udp"
+      - "7891:7891/tcp"
+      - "7891:7891/udp"
+    volumes:
+      - ./data/config:/etc/mihomo-gateway
+      - ./data/state:/var/lib/mihomo-gateway
+      - ./data/log:/var/log/mihomo-gateway

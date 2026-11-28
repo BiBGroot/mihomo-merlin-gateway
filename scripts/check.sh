@@ -15,6 +15,7 @@ if command -v shellcheck >/dev/null 2>&1; then
     "$ROOT/scripts/build-pve-template.sh" \
     "$ROOT/scripts/uninstall-merlin.sh" \
     "$ROOT/scripts/uninstall-gateway.sh" \
+    "$ROOT/container/entrypoint.sh" \
     "$ROOT/gateway/scripts/mihomo-gateway-firewall" \
     "$ROOT/gateway/scripts/mihomo-gateway-backup" \
     "$ROOT/merlin/bypass-pbr"
@@ -26,6 +27,7 @@ else
     "$ROOT/scripts/build-pve-template.sh" \
     "$ROOT/scripts/uninstall-merlin.sh" \
     "$ROOT/scripts/uninstall-gateway.sh" \
+    "$ROOT/container/entrypoint.sh" \
     "$ROOT/gateway/scripts/mihomo-gateway-firewall" \
     "$ROOT/gateway/scripts/mihomo-gateway-backup" \
     "$ROOT/merlin/bypass-pbr"; do

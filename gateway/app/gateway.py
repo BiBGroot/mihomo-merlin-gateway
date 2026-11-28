@@ -30,6 +30,9 @@ API = "http://127.0.0.1:9090"
 APPLY_LOCK = f"{ROOT}/apply.lock"
 ROUTER_IP = os.environ.get("ROUTER_IP", "192.168.50.1")
 GATEWAY_IP = os.environ.get("GATEWAY_IP", "192.168.50.2")
+CONTAINER_MODE = os.environ.get("CONTAINER_MODE") == "1"
+MIXED_PORT = int(os.environ.get("MIXED_PORT", "7890"))
+GLOBAL_MIXED_PORT = int(os.environ.get("GLOBAL_MIXED_PORT", "7891"))
 app = Flask(__name__, static_folder="/opt/mihomo-gateway/web")
 
 
@@ -188,7 +191,7 @@ def build_config(settings):
     selectable = (["MANUAL-AUTO"] if len(proxy_names) >= 2 else []) + proxy_names
     proxy_groups.append({"name": "PROXY", "type": "select", "proxies": selectable, "use": provider_names})
     config = {
-        "allow-lan": False,
+        "allow-lan": CONTAINER_MODE,
         "mode": "rule",
         "log-level": "info",
         "ipv6": False,
@@ -221,6 +224,11 @@ def build_config(settings):
         ],
         "rules": [f"RULE-SET,{x['name']},{x['target']}" for x in settings["rulesets"] if x.get("enabled", True)] + ["MATCH,PROXY"],
     }
+    if CONTAINER_MODE:
+        config["listeners"].extend([
+            {"name": "mixed-rule", "type": "mixed", "listen": "0.0.0.0", "port": MIXED_PORT},
+            {"name": "mixed-global", "type": "mixed", "listen": "0.0.0.0", "port": GLOBAL_MIXED_PORT, "proxy": "PROXY"},
+        ])
     cn_domain = next((x for x in settings["rulesets"] if x.get("enabled", True) and x["name"] == "cn_domain"), None)
     if cn_domain:
         config["dns"]["nameserver-policy"] = {"rule-set:cn_domain": ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"]}
@@ -453,14 +461,23 @@ def apply_settings_locked(settings):
         os.replace(settings_candidate, SETTINGS)
         os.replace(candidate, CONFIG)
         write_devices(settings)
-        subprocess.run(["systemctl", "restart", "mihomo-gateway-firewall", "mihomo"], check=True, timeout=30)
+        if CONTAINER_MODE:
+            api("/configs?force=true", "PUT", {"path": CONFIG})
+        else:
+            subprocess.run(["systemctl", "restart", "mihomo-gateway-firewall", "mihomo"], check=True, timeout=30)
         wait_core()
     except Exception:
         for source in (SETTINGS, CONFIG):
             if os.path.exists(source + ".bak"):
                 shutil.copy2(source + ".bak", source)
         write_devices(load_settings())
-        subprocess.run(["systemctl", "restart", "mihomo-gateway-firewall", "mihomo"], check=False, timeout=30)
+        if CONTAINER_MODE:
+            try:
+                api("/configs?force=true", "PUT", {"path": CONFIG})
+            except Exception:
+                pass
+        else:
+            subprocess.run(["systemctl", "restart", "mihomo-gateway-firewall", "mihomo"], check=False, timeout=30)
         raise
     finally:
         for path in (candidate, settings_candidate):
@@ -517,10 +534,11 @@ def favicon():
 @app.get("/health")
 def health():
     checks = {}
-    for service in ("mihomo", "mihomo-gateway-firewall"):
-        checks[service] = subprocess.run(
-            ["systemctl", "is-active", "--quiet", service], timeout=3
-        ).returncode == 0
+    if not CONTAINER_MODE:
+        for service in ("mihomo", "mihomo-gateway-firewall"):
+            checks[service] = subprocess.run(
+                ["systemctl", "is-active", "--quiet", service], timeout=3
+            ).returncode == 0
     try:
         api("/version")
         checks["controller"] = True
@@ -530,22 +548,28 @@ def health():
         ["ss", "-H", "-lntup"], capture_output=True, text=True, timeout=3
     ).stdout
     listener_rows = listeners.splitlines()
+    listener_checks = (("tcp", MIXED_PORT), ("udp", MIXED_PORT),
+                       ("tcp", GLOBAL_MIXED_PORT), ("udp", GLOBAL_MIXED_PORT),
+                       ("tcp", 9091)) if CONTAINER_MODE else tuple(
+                           (protocol, port) for protocol in ("tcp", "udp") for port in (1053, 7895, 7896)
+                       )
     checks["listeners"] = all(
         any(row.startswith(protocol) and f":{port} " in row for row in listener_rows)
-        for protocol in ("tcp", "udp") for port in (1053, 7895, 7896)
+        for protocol, port in listener_checks
     )
-    checks["nftables"] = subprocess.run(
-        ["nft", "list", "table", "inet", "mihomo_gateway"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3,
-    ).returncode == 0
-    rules = subprocess.run(
-        ["ip", "rule", "show"], capture_output=True, text=True, timeout=3
-    ).stdout
-    routes = subprocess.run(
-        ["ip", "route", "show", "table", "100"],
-        capture_output=True, text=True, timeout=3,
-    ).stdout
-    checks["policy_route"] = "fwmark 0x1 lookup 100" in rules and "local default dev lo" in routes
+    if not CONTAINER_MODE:
+        checks["nftables"] = subprocess.run(
+            ["nft", "list", "table", "inet", "mihomo_gateway"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3,
+        ).returncode == 0
+        rules = subprocess.run(
+            ["ip", "rule", "show"], capture_output=True, text=True, timeout=3
+        ).stdout
+        routes = subprocess.run(
+            ["ip", "route", "show", "table", "100"],
+            capture_output=True, text=True, timeout=3,
+        ).stdout
+        checks["policy_route"] = "fwmark 0x1 lookup 100" in rules and "local default dev lo" in routes
     ok = all(checks.values())
     return jsonify(ok=ok, checks=checks), 200 if ok else 503
 
@@ -599,13 +623,15 @@ def monitor_state():
             dns = []
         finally:
             db.close()
-    running = subprocess.run(["systemctl", "is-active", "--quiet", "mihomo-monitor.service"]).returncode == 0
+    command = ["pgrep", "-f", "^/usr/bin/python3 /opt/mihomo-gateway/monitor.py$"] if CONTAINER_MODE else ["systemctl", "is-active", "--quiet", "mihomo-monitor.service"]
+    running = subprocess.run(command, stdout=subprocess.DEVNULL).returncode == 0
     return jsonify(samples=samples, dns=dns, running=running)
 
 
 @app.post("/api/monitor/run")
 def monitor_run():
-    if subprocess.run(["systemctl", "is-active", "--quiet", "mihomo-monitor.service"]).returncode == 0:
+    command = ["pgrep", "-f", "^/usr/bin/python3 /opt/mihomo-gateway/monitor.py$"] if CONTAINER_MODE else ["systemctl", "is-active", "--quiet", "mihomo-monitor.service"]
+    if subprocess.run(command, stdout=subprocess.DEVNULL).returncode == 0:
         raise ValueError("已有检测任务正在运行，请稍后重试")
     name = (request.get_json(silent=True) or {}).get("name", "").strip()
     available = {x["name"] for x in provider_nodes()}
@@ -614,7 +640,10 @@ def monitor_run():
         raise ValueError("线路不存在或未启用")
     with open("/run/mihomo-monitor-force", "w", encoding="utf-8") as handle:
         handle.write(name)
-    subprocess.run(["systemctl", "start", "--no-block", "mihomo-monitor.service"], check=True)
+    if CONTAINER_MODE:
+        subprocess.Popen(["/usr/bin/python3", "/opt/mihomo-gateway/monitor.py"], start_new_session=True)
+    else:
+        subprocess.run(["systemctl", "start", "--no-block", "mihomo-monitor.service"], check=True)
     return jsonify(ok=True)
 
 
@@ -677,7 +706,7 @@ def router_policy():
     with open(APPLY_LOCK, "w", encoding="utf-8") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         settings = load_settings()
-        if write_devices(settings):
+        if write_devices(settings) and not CONTAINER_MODE:
             subprocess.run(["systemctl", "restart", "mihomo-gateway-firewall"], check=True, timeout=15)
         devices = resolve_device_ips(settings)
     return "\n".join(devices["rule"] + devices["global"]) + "\n", 200, {"Content-Type": "text/plain"}
