@@ -35,6 +35,17 @@ log_state() {
     "https://$VM:9091/api/router-status" >/dev/null 2>&1 || true
 }
 
+cleanup_ipv6() {
+  if type ip6tables >/dev/null 2>&1; then
+    while ip6tables -D FORWARD -j "$IPV6_CHAIN" 2>/dev/null; do :; done
+    while ip6tables -D FORWARD -j "${IPV6_CHAIN}_NEW" 2>/dev/null; do :; done
+    ip6tables -F "$IPV6_CHAIN" 2>/dev/null || true
+    ip6tables -X "$IPV6_CHAIN" 2>/dev/null || true
+    ip6tables -F "${IPV6_CHAIN}_NEW" 2>/dev/null || true
+    ip6tables -X "${IPV6_CHAIN}_NEW" 2>/dev/null || true
+  fi
+}
+
 cleanup() {
   while iptables -t mangle -D PREROUTING -j "$CHAIN" 2>/dev/null; do :; done
   iptables -t mangle -F "$CHAIN" 2>/dev/null || true
@@ -44,21 +55,18 @@ cleanup() {
   iptables -t nat -X "$DNS_CHAIN" 2>/dev/null || true
   while iptables -t nat -D POSTROUTING -m set --match-set "$SET" src -d "$VM" -p tcp --dport 1053 -j MASQUERADE 2>/dev/null; do :; done
   while iptables -t nat -D POSTROUTING -m set --match-set "$SET" src -d "$VM" -p udp --dport 1053 -j MASQUERADE 2>/dev/null; do :; done
-  if command -v ip6tables >/dev/null 2>&1; then
-    while ip6tables -D FORWARD -j "$IPV6_CHAIN" 2>/dev/null; do :; done
-    while ip6tables -D FORWARD -j "${IPV6_CHAIN}_NEW" 2>/dev/null; do :; done
-    ip6tables -F "$IPV6_CHAIN" 2>/dev/null || true
-    ip6tables -X "$IPV6_CHAIN" 2>/dev/null || true
-    ip6tables -F "${IPV6_CHAIN}_NEW" 2>/dev/null || true
-    ip6tables -X "${IPV6_CHAIN}_NEW" 2>/dev/null || true
-  fi
+  cleanup_ipv6
   while ip rule del fwmark "$MARK" table "$TABLE" 2>/dev/null; do :; done
   ip route flush table "$TABLE" 2>/dev/null || true
 }
 
 apply_ipv6_guard() {
-  [ -s /proc/net/if_inet6 ] || return 0
-  command -v ip6tables >/dev/null 2>&1 || return 1
+  if [ ! -s /proc/net/if_inet6 ]; then
+    cleanup_ipv6
+    ipv6_state="IPv6 disabled"
+    return 0
+  fi
+  type ip6tables >/dev/null 2>&1 || return 1
   [ -n "$proxy_macs" ] || return 1
 
   while ip6tables -D FORWARD -j "${IPV6_CHAIN}_NEW" 2>/dev/null; do :; done
@@ -73,6 +81,7 @@ apply_ipv6_guard() {
   ip6tables -F "$IPV6_CHAIN" 2>/dev/null || true
   ip6tables -X "$IPV6_CHAIN" 2>/dev/null || true
   ip6tables -E "${IPV6_CHAIN}_NEW" "$IPV6_CHAIN" || return 1
+  ipv6_state="IPv6 blocked"
 }
 
 rule_exists() {
@@ -194,4 +203,4 @@ if ! iptables -t mangle -C PREROUTING -j "$CHAIN" 2>/dev/null && \
   log_state "fail-open: policy activation failed"
   exit 0
 fi
-log_state "active: $device_count proxy device(s), IPv6 blocked, DNAT replies direct"
+log_state "active: $device_count proxy device(s), $ipv6_state, DNAT replies direct"
