@@ -1,7 +1,5 @@
 # Security Policy
 
-**English** | [简体中文](SECURITY.zh-CN.md)
-
 ## Scope and intended use
 
 This project is for technical research, interoperability testing, and lawful administration of networks you are authorized to manage. Illegal use is prohibited. Do not use it to evade Internet-access controls, telecommunications rules, sanctions, service agreements, or other applicable laws.
