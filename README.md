@@ -1,7 +1,5 @@
 # Mihomo Merlin Gateway
 
-**English** | [简体中文](README.zh-CN.md)
-
 A lightweight, self-hosted transparent proxy gateway for a Debian host and an Asuswrt-Merlin router. Merlin decides **which LAN devices** are redirected; Debian and Mihomo handle transparent proxying, routing rules, subscriptions, policy sets, monitoring, and the management UI.
 
 > [!CAUTION]
