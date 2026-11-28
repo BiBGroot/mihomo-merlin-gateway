@@ -1,0 +1,10 @@
+[Unit]
+Description=Schedule Mihomo node quality probes
+
+[Timer]
+OnBootSec=5m
+OnUnitActiveSec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

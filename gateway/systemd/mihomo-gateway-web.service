@@ -1,0 +1,15 @@
+[Unit]
+Description=Mihomo gateway management UI
+After=mihomo.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/mihomo-gateway
+EnvironmentFile=/etc/mihomo-gateway/web.env
+EnvironmentFile=-/etc/mihomo-gateway/site.env
+ExecStart=/usr/bin/gunicorn --workers 2 --bind ${GATEWAY_IP}:9091 --certfile /etc/mihomo-gateway/tls/server.crt --keyfile /etc/mihomo-gateway/tls/server.key gateway:app
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

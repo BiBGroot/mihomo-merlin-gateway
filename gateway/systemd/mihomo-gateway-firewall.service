@@ -1,0 +1,13 @@
+[Unit]
+Description=Mihomo TPROXY policy routing
+After=network-online.target
+Before=mihomo.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/mihomo-gateway-firewall
+ExecReload=/usr/local/sbin/mihomo-gateway-firewall
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,9 @@
+[Unit]
+Description=Probe Mihomo node quality
+After=mihomo.service network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/mihomo-gateway/monitor.py
+Nice=10
+IOSchedulingClass=idle

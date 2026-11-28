@@ -1,0 +1,6 @@
+[Unit]
+Description=Back up Mihomo gateway configuration
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/mihomo-gateway-backup

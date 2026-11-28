@@ -1,0 +1,8 @@
+[Unit]
+Description=Discover LAN devices for Mihomo gateway
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/mihomo-gateway/site.env
+ExecStart=/opt/mihomo-gateway/discover.py

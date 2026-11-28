@@ -1,0 +1,345 @@
+# Mihomo Merlin Gateway
+
+**English** | [简体中文](README.zh-CN.md)
+
+A lightweight, self-hosted transparent proxy gateway for a Debian host and an Asuswrt-Merlin router. Merlin decides **which LAN devices** are redirected; Debian and Mihomo handle transparent proxying, routing rules, subscriptions, policy sets, monitoring, and the management UI.
+
+> [!CAUTION]
+> **For technical research, interoperability testing, and lawful network administration only.** Illegal use is strictly prohibited. Do not use this project to bypass, evade, or violate Internet-access controls, telecommunications regulations, sanctions, service agreements, or any other applicable law, especially in jurisdictions where Internet access is regulated. You are solely responsible for obtaining authorization and complying with local law. The maintainers do not provide proxy services, nodes, subscriptions, credentials, or legal advice.
+
+## What this project does
+
+Each discovered LAN device can be assigned one of three modes:
+
+| Mode | Behavior |
+| --- | --- |
+| Direct | Merlin handles the device normally; traffic never enters Debian. |
+| Rule proxy | TCP and UDP enter Mihomo's rule listener; rule sets choose `DIRECT`, `PROXY`, or `REJECT`. |
+| Global proxy | TCP and UDP go directly to the selected `PROXY` group. |
+
+```text
+LAN client
+    |
+    v
+Asuswrt-Merlin
+    | selected source: fwmark 0x178, table 178
+    | unselected source: normal WAN path
+    v
+Debian gateway
+    | nftables TPROXY, fwmark 0x1, table 100
+    v
+Mihomo rule/global listener --> DIRECT / PROXY / REJECT
+```
+
+Merlin remains the DHCP server, Wi-Fi access point, NAT/firewall, and default gateway. Debian is not advertised as the LAN default gateway; it receives only traffic selected by Merlin.
+
+![Sanitized Mihomo gateway dashboard](docs/assets/dashboard-sanitized.png)
+
+_Sanitized dashboard from the PVE-hosted reference deployment. All node names, addresses, device identities, traffic figures, and status values shown above are documentation-only examples._
+
+## Reference deployment
+
+The original tested deployment used the following specification. It is a reference, not a strict minimum:
+
+| Component | Reference specification |
+| --- | --- |
+| Router | ASUS RT-AX86U Pro, Asuswrt-Merlin 3006.102.6 |
+| Virtualization | Proxmox VE (PVE), with the gateway running as a dedicated VM |
+| Gateway | Debian 13 PVE virtual machine |
+| Resources | 2 vCPU, 2 GB RAM, 16 GB disk |
+| Network | One bridged LAN interface with a static IPv4 address |
+| Mihomo | Native Linux binary at `/usr/local/bin/mihomo` |
+| Web runtime | Flask behind Gunicorn with two workers |
+| Management | HTTPS, self-signed certificate, HTTP Basic authentication |
+
+Capacity depends on protocol choice, CPU performance, concurrent connections, rule-set size, and WAN speed. Benchmark the intended workload before using this design on a busy network.
+
+## Debian and Mihomo implementation
+
+### Data plane
+
+- Mihomo controller: `127.0.0.1:9090`, protected by a generated secret.
+- Rule TPROXY listener: TCP/UDP `7895`.
+- Global TPROXY listener: TCP/UDP `7896`.
+- nftables table: `inet mihomo_gateway`.
+- Separate source-IP sets for rule-mode and global-mode devices.
+- Per-device TCP and UDP packet/byte counters.
+- Debian packet mark `0x1`, `ip rule` priority `100`, local routing table `100`.
+- Private, loopback, link-local, CGNAT, multicast, and reserved destinations return before TPROXY.
+- IPv4 forwarding, `route_localnet`, and relaxed reverse-path filtering configured with sysctl.
+- Candidate nftables rules are validated before atomic replacement; invalid rules leave the active table intact.
+
+### Generated Mihomo configuration
+
+- Rule mode with TLS, HTTP, and QUIC sniffing.
+- Fake-IP DNS using `198.18.0.0/16`.
+- Router-side process lookup is disabled and concurrent TCP dialing across resolved IPs is enabled.
+- Merlin redirects ordinary TCP/UDP port 53 queries from Rule/Global clients to the gateway. CN rule-set domains use AliDNS/Tencent DoH while default foreign resolution follows the selected proxy.
+- DNS uses an ARC cache. Encrypted DNS, DoT, and DoQ are observed but are not blocked by default.
+- Manual Hysteria2 and VLESS links, including TLS/WebSocket and REALITY/Vision fields used by Mihomo.
+- Multiple HTTP subscription providers with independent names, URLs, intervals, and enabled states.
+- Remote rule providers using `domain`, `ipcidr`, or `classical` behavior and `mrs`, `yaml`, or `text` format.
+- Rule actions: `DIRECT`, `PROXY`, and `REJECT`.
+- `mihomo -t` validation before atomic replacement; failed application restores the previous settings and generated config.
+
+### Manual Auto policy
+
+`MANUAL-AUTO` has an intentional boundary:
+
+- Every enabled **manual single-server entry** may participate.
+- Subscription nodes never participate in Auto.
+- Auto is created only when at least two manual servers are enabled.
+- Probe URL, interval, and switching tolerance are configurable.
+- Subscription nodes remain available for manual selection in `PROXY`.
+
+### Management and monitoring
+
+The Web UI provides:
+
+- Import from `hysteria2://` and `vless://` share links.
+- Subscription and remote rule-set management.
+- Per-device Direct, Rule Proxy, and Global Proxy selection stored by MAC address.
+- Individual and batch line-quality tests with configurable intervals, timeouts, and retention.
+- Current selected group and the actual node selected by Auto.
+- Router-to-gateway RTT, active proxy connections, and last observed proxy activity.
+- Per-device nftables TCP/UDP counters.
+- Redirected DNS packet counters, local CN/foreign resolution quality, and current DIRECT/PROXY distribution.
+- Observation of active encrypted-DNS, UDP-443, and default `MATCH` proxy connections.
+- Audit records that omit passwords, UUIDs, and subscription tokens.
+- Fail-open event history reported by Merlin.
+
+LAN inventory combines:
+
+- `dnsmasq.leases` from Merlin.
+- Merlin's current client list and NetworkMap names.
+- Debian ARP discovery using `nmap -sn -n -PR` every five minutes. This is host discovery, not a port scan.
+
+Operational services include systemd units and timers for Mihomo, the Web UI, line monitoring, ARP discovery, and backups. JSONL logs rotate weekly with eight compressed rotations. journald is capped at 128 MB and 30 days. Local backups are stored under `/var/backups/mihomo-gateway`, retaining the seven newest archives.
+
+## Asuswrt-Merlin implementation
+
+Merlin does not run Mihomo. Its script performs device selection, policy routing, inventory synchronization, health reporting, and fail-open recovery.
+
+Every minute it:
+
+1. Authenticates to the Debian API over HTTPS.
+2. Verifies the complete gateway health response.
+3. Uploads DHCP leases, the current client list, and NetworkMap data when available.
+4. Downloads source IPs for Rule Proxy and Global Proxy devices.
+5. Builds a replacement `ipset` and swaps it atomically.
+6. Ensures the `BYPASS_PBR` mangle chain and `BYPASS_DNS` nat chain are complete.
+7. DNATs ordinary TCP/UDP port 53 queries from selected clients to Debian port `1053`, with MASQUERADE preserving the Merlin conntrack return path.
+8. Marks other selected client-originated TCP and UDP with `0x178`.
+9. Routes marked traffic through configurable table `178` to Debian.
+10. Reports RTT, active state, and fail-open transitions.
+
+The mangle chain returns before marking:
+
+- Replies belonging to established inbound DNAT/port-forward connections.
+- Loopback, RFC1918, CGNAT, link-local, multicast, and reserved destinations.
+
+The first rule preserves the original conntrack/NAT return path for services such as remote desktop exposed through Merlin DDNS and port forwarding.
+
+The script is installed through `services-start` and `firewall-start`; a Merlin `cru` job reconciles state every minute. Applying a device policy does not reboot the router.
+
+### Fail-open behavior
+
+Merlin removes its policy route and restores selected devices to normal direct routing when:
+
+- Gateway credentials are missing.
+- The Debian health endpoint fails.
+- Device policy retrieval fails.
+- iptables/ipset construction fails.
+- DNS redirection rule construction fails.
+- The policy route or rule cannot be activated.
+
+State changes are logged and written to `/tmp/bypass-pbr.state`. If Debian is unreachable during failure, Merlin retains the failure state and reports it after connectivity returns.
+
+## Network contract
+
+| Endpoint | Access | Purpose |
+| --- | --- | --- |
+| `127.0.0.1:9090` | Debian loopback | Mihomo controller |
+| `GATEWAY_IP:9091/tcp` | Trusted LAN | HTTPS UI and router API |
+| `0.0.0.0:7895/tcp+udp` | TPROXY only | Rule-mode listener |
+| `0.0.0.0:7896/tcp+udp` | TPROXY only | Global-mode listener |
+| `GATEWAY_IP:1053/tcp+udp` | Merlin router only | Mihomo DNS for selected clients |
+
+| Location | Mark | Rule priority | Routing table |
+| --- | --- | --- | --- |
+| Merlin | `0x178` | `90` | Configurable, default `178` |
+| Debian | `0x1` | `100` | `100` |
+
+## Requirements
+
+### Debian
+
+- Debian 12/13 or a compatible systemd-based distribution.
+- Static IPv4 on the same LAN as Merlin.
+- A bridged LAN interface. Routed/VLAN deployments require corresponding firewall and discovery changes.
+- Kernel support for nftables, TPROXY, policy routing, and packet marks.
+- Mihomo installed at `/usr/local/bin/mihomo`.
+- Root access for installation.
+
+### Merlin
+
+- Asuswrt-Merlin with custom JFFS scripts enabled.
+- SSH/root shell access.
+- Firmware utilities: `iptables`, `ipset`, `ip`, `curl`, `logger`, and `cru`.
+- Reachability to Debian TCP 9091.
+
+This repository contains no Mihomo binary, proxy node, subscription, credential, SSH key, or TLS private key.
+
+## Installation
+
+### 1. Prepare Mihomo
+
+Install a trusted Mihomo binary for the gateway architecture and verify:
+
+```sh
+/usr/local/bin/mihomo -v
+```
+
+Binary provenance and updates remain the administrator's responsibility.
+
+### 2. Install Debian services
+
+```sh
+git clone https://github.com/YOUR_ACCOUNT/mihomo-merlin-gateway.git
+cd mihomo-merlin-gateway
+
+sudo env \
+  GATEWAY_IP=192.168.50.2 \
+  ROUTER_IP=192.168.50.1 \
+  LAN_CIDR=192.168.50.0/24 \
+  LAN_INTERFACE=eth0 \
+  WEB_AUTH_USER=admin \
+  WEB_AUTH_PASSWORD='replace-with-a-long-unique-password' \
+  ./scripts/install-gateway.sh
+```
+
+The installer creates runtime directories, generates a random controller secret and an 825-day self-signed certificate containing the gateway IP SAN, writes an initial DIRECT-only Mihomo configuration, and enables the service/timer units.
+
+Open `https://GATEWAY_IP:9091/`, verify the certificate address, and sign in. Add at least one manual server or subscription and save it before installing the Merlin script. Until then, no client is redirected.
+
+### 3. Install Merlin policy routing
+
+From a Merlin SSH session, with this repository available locally:
+
+```sh
+env \
+  GATEWAY_IP=192.168.50.2 \
+  WEB_AUTH_USER=admin \
+  WEB_AUTH_PASSWORD='same-as-gateway' \
+  ROUTE_TABLE=178 \
+  LAN_BRIDGE=br0 \
+  ./scripts/install-merlin.sh
+```
+
+Credentials are stored in `/jffs/configs/mihomo-gateway.auth` with mode `0600`. Do not forward TCP 9091 from the Internet.
+
+### 4. Verify
+
+On Debian:
+
+```sh
+systemctl is-active mihomo mihomo-gateway-web mihomo-monitor.timer mihomo-discovery.timer
+nft list table inet mihomo_gateway
+ip rule show
+ip route show table 100
+ss -lntup | grep -E ':7895|:7896|:9091'
+```
+
+On Merlin:
+
+```sh
+cat /tmp/bypass-pbr.state
+ipset list BYPASS_PROXY
+iptables -t mangle -S BYPASS_PBR
+ip rule show
+ip route show table 178
+```
+
+Select one non-critical client in the UI, test Rule Proxy, verify its public address and DNS behavior, and then test Direct mode. Do not begin by selecting all devices.
+
+## Operations
+
+### Backup
+
+```sh
+sudo /usr/local/sbin/mihomo-gateway-backup
+cp -a /jffs/scripts/bypass-pbr /jffs/scripts/bypass-pbr.backup
+cp -a /jffs/configs/mihomo-gateway.conf /jffs/configs/mihomo-gateway.conf.backup
+```
+
+Backups contain credentials and proxy configuration. Never commit them.
+
+### Update
+
+Pull the new version, make a backup, inspect the diff, and rerun the applicable installer. Device selection and proxy settings are outside the repository.
+
+### Remove Merlin integration
+
+```sh
+./scripts/uninstall-merlin.sh
+```
+
+This removes the project cron entry, hooks, mangle chain, policy rule/table, ipset, and JFFS credentials without changing unrelated router features.
+
+### Remove Debian runtime
+
+Remove Merlin integration first, then run:
+
+```sh
+sudo ./scripts/uninstall-gateway.sh
+```
+
+Runtime files are removed. `/etc/mihomo-gateway` and `/var/backups/mihomo-gateway` are retained for recovery or explicit manual deletion.
+
+## Security model
+
+- UI/API access uses HTTPS plus Basic authentication.
+- The generated certificate encrypts transport but is not publicly trusted. Verify its fingerprint or replace it with a private-CA certificate.
+- The Mihomo controller is never exposed to the LAN.
+- Audit entries exclude known secret fields, but backups contain the full runtime configuration.
+- Share links and subscription URLs are credentials. Never put them in public Issues, screenshots, logs, or commits.
+- The UI is a trusted-LAN administrative service, not an Internet-facing control panel.
+- Read [SECURITY.md](SECURITY.md) before publishing a fork or opening an Issue.
+
+## Known limitations
+
+- ARP discovery covers only reachable devices in the same Layer-2 broadcast domain. Sleeping clients, isolated Wi-Fi clients, and separate VLANs may not appear.
+- A randomized private MAC is treated as a new device.
+- IPv6 transparent proxying is not implemented; the generated profile sets `ipv6: false`.
+- Default resolvers and rule sets reflect the reference deployment. Review them for the local network and jurisdiction.
+- The project does not manage Merlin firmware, install Mihomo binaries, provision proxy services, or guarantee performance on every kernel/router combination.
+- Subscription compatibility depends on Mihomo; the management service is not a universal subscription converter.
+
+## Project layout
+
+```text
+gateway/app/        Flask API, monitoring, discovery, Web UI
+gateway/scripts/    nftables and backup scripts
+gateway/systemd/    service and timer units
+gateway/config/     sysctl, logrotate, journald settings
+merlin/             Merlin policy-routing runtime
+scripts/            install, uninstall, repository checks
+examples/           secret-free examples
+docs/               architecture notes
+```
+
+## Development checks
+
+```sh
+./scripts/check.sh
+```
+
+The check compiles Python, validates shell scripts, and rejects common private-key, subscription-token, and share-link patterns. GitHub Actions runs the same check on pushes and pull requests.
+
+## Disclaimer
+
+This software is provided without warranty. Transparent interception and policy routing can interrupt connectivity or expose traffic if configured incorrectly. Test with non-critical devices, retain console access to both systems, and keep recoverable backups. Use it only on networks you are authorized to administer and only where the intended traffic handling is lawful.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

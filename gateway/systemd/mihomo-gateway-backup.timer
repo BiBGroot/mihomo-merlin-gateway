@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Mihomo gateway configuration backup
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=30m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,55 @@
+{
+  "controller_secret": "generated-during-install",
+  "servers": [],
+  "subscriptions": [],
+  "rulesets": [
+    {
+      "enabled": true,
+      "name": "private_ip",
+      "target": "DIRECT",
+      "config": {
+        "type": "http",
+        "behavior": "ipcidr",
+        "format": "mrs",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/private.mrs",
+        "interval": 86400
+      }
+    },
+    {
+      "enabled": true,
+      "name": "cn_domain",
+      "target": "DIRECT",
+      "config": {
+        "type": "http",
+        "behavior": "domain",
+        "format": "mrs",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs",
+        "interval": 86400
+      }
+    },
+    {
+      "enabled": true,
+      "name": "cn_ip",
+      "target": "DIRECT",
+      "config": {
+        "type": "http",
+        "behavior": "ipcidr",
+        "format": "mrs",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs",
+        "interval": 86400
+      }
+    }
+  ],
+  "devices": {"rule": [], "global": []},
+  "auto": {
+    "url": "https://www.gstatic.com/generate_204",
+    "interval": 1800,
+    "tolerance": 80
+  },
+  "monitor": {
+    "current_interval": 1800,
+    "other_interval": 7200,
+    "retention_days": 30,
+    "timeout_ms": 5000
+  }
+}

@@ -1,0 +1,16 @@
+*.key
+*.pem
+*.crt
+*.env
+*.log
+*.db
+settings.json
+config.yaml
+clients.json
+devices.conf
+known_hosts
+id_*
+__pycache__/
+.pytest_cache/
+.idea/
+.vscode/
