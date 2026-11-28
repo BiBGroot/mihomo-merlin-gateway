@@ -42,12 +42,6 @@ The released Debian template must run as a dedicated privileged PVE LXC because 
 - Do not expose the management service or SSH port to the Internet.
 - Install the paired Merlin package only after the Debian health checks pass; remove Merlin policy routing before destroying or rebuilding the container.
 
-## OCI image
-
-The OCI image is an explicit LAN proxy, not a transparent gateway. Run it without privileged mode or `NET_ADMIN`. Restrict TCP 9091 and TCP/UDP 7890-7891 to trusted LAN source ranges in the container host's effective firewall path. Docker operators should account for the `DOCKER-USER` chain because published ports may not follow higher-level firewall defaults.
-
-Never expose the proxy or management ports through WAN port forwarding. The generated certificate is self-signed; verify its fingerprint or replace it with a certificate issued by a trusted private CA.
-
 ## Screenshot and log redaction
 
 Before publishing a screenshot or log:

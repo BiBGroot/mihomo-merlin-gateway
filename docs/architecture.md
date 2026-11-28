@@ -10,8 +10,6 @@ The split also reduces deployment cost and operational complexity for households
 
 For repeatable PVE deployment, releases package the Debian side as a complete privileged LXC template and package the Merlin side separately for installation under JFFS. The LXC template preinstalls the data plane and management services; the Merlin package installs the router hooks, reconciliation job, device-selection path, and fail-open behavior. Neither artifact is presented as a complete gateway by itself.
 
-The OCI image is a separate explicit-proxy profile. It publishes rule and global HTTP/SOCKS mixed ports through the container host and does not run TPROXY, nftables policy routing, LAN discovery, or Merlin reconciliation. This separation prevents a container engine's bridge and NAT rules from being confused with the transparent gateway data plane.
-
 This repository therefore implements full TPROXY **through the combined system**, not inside the ASUS router itself. Its boundary is intentional:
 
 - ASUS/Broadcom and Asuswrt-Merlin retain the optimized wireless and router control plane.

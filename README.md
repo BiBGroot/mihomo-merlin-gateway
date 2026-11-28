@@ -209,20 +209,6 @@ This repository contains no Mihomo binary, proxy node, subscription, credential,
 
 ## Installation
 
-Choose one deployment model:
-
-| Model | Client setup | Router changes | Intended use |
-| --- | --- | --- | --- |
-| OCI explicit proxy | Set HTTP/SOCKS proxy on each client or application | None | Any LAN with a Docker or Podman host |
-| PVE LXC plus Merlin | None on selected clients | Install the paired Merlin package | Transparent per-device routing |
-| Native Debian plus Merlin | None on selected clients | Install the Merlin scripts from this repository | Existing dedicated Debian gateway |
-
-### OCI container: explicit proxy for LAN clients
-
-The published image `ghcr.io/bibgroot/mihomo-merlin-gateway` exposes a rule-mode mixed proxy on port 7890, a global mixed proxy on port 7891, and the HTTPS management UI on port 9091. It uses ordinary container bridge networking and published host ports; it does not modify the host route table and does not need privileged mode.
-
-Follow [OCI container deployment](docs/container-deployment.md) for the host network model, firewall boundary, client configuration, persistent storage, and upgrade procedure.
-
 ### Release deployment: PVE LXC plus Merlin package
 
 GitHub Releases provide a paired, ready-to-install deployment for operators who use Proxmox VE:
@@ -377,10 +363,9 @@ gateway/scripts/    nftables and backup scripts
 gateway/systemd/    service and timer units
 gateway/config/     sysctl, logrotate, journald settings
 merlin/             Merlin policy-routing runtime
-container/          OCI image and runtime entrypoint
 scripts/            native install, PVE template build/setup, uninstall, checks
 examples/           secret-free examples
-docs/               architecture, OCI, and PVE LXC deployment notes
+docs/               architecture and PVE LXC deployment notes
 ```
 
 ## Development checks
