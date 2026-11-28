@@ -31,6 +31,21 @@ Mihomo rule/global listener --> DIRECT / PROXY / REJECT
 
 Merlin remains the DHCP server, Wi-Fi access point, NAT/firewall, and default gateway. Debian is not advertised as the LAN default gateway; it receives only traffic selected by Merlin.
 
+## Why this project is useful
+
+This project does not replace Asuswrt-Merlin, Mihomo, or a Mihomo dashboard. It connects capabilities that their standard interfaces usually leave as separate administration tasks:
+
+| Existing platform | What it already does well | What this repository adds |
+| --- | --- | --- |
+| Asuswrt-Merlin | Routing, Wi-Fi, DHCP, firewalling, NAT, DDNS, and port forwarding | Per-device Direct, Rule Proxy, and Global Proxy selection without moving the LAN default gateway or installing a proxy client on each device |
+| Mihomo | Proxy protocols, policy groups, DNS, rule providers, and transparent-proxy listeners | Generated and validated gateway configuration, manual-server-only Auto policy, subscription separation, and an operator-oriented configuration workflow |
+| Mihomo dashboards | Controller visibility, connection inspection, and policy-group selection | Device inventory, router policy state, per-device counters, DNS-path visibility, line-quality history, audit events, and fail-open history in one interface |
+| A conventional Debian gateway | Full Linux routing and firewall capability | Reproducible nftables TPROXY rules, systemd lifecycle management, safe configuration replacement, discovery, monitoring, rotation, and backups |
+
+The practical result is selective transparent proxying for devices that cannot run a client, while ordinary devices keep the router's normal WAN path. Proxy processing runs on Debian instead of depending on router kernel support for TPROXY. Existing inbound services, including DDNS plus port forwarding, retain their original conntrack return path. If the Debian gateway or its policy API fails, Merlin removes the policy route and returns selected clients to direct access.
+
+This combination is most useful in a home lab or an authorized small-network environment where the operator wants router-level device selection, a full Linux/Mihomo data plane, and a single place to understand both systems. It avoids firmware modification beyond supported Asuswrt-Merlin JFFS hooks, does not require changing every client's default gateway, and can be removed without replacing the router's core network role.
+
 ![Sanitized Mihomo gateway dashboard](docs/assets/dashboard-sanitized.png)
 
 _Sanitized dashboard from the PVE-hosted reference deployment. All node names, addresses, device identities, traffic figures, and status values shown above are documentation-only examples._
@@ -41,9 +56,9 @@ The original tested deployment used the following specification. It is a referen
 
 | Component | Reference specification |
 | --- | --- |
-| Router | ASUS RT-AX86U Pro, Asuswrt-Merlin 3006.102.6 |
-| Virtualization | Proxmox VE (PVE), with the gateway running as a dedicated VM |
-| Gateway | Debian 13 PVE virtual machine |
+| Router | ASUS RT-AX86U Pro, [Asuswrt-Merlin](https://www.asuswrt-merlin.net/) 3006.102.6 |
+| Virtualization | [Proxmox VE (PVE)](https://www.proxmox.com/en/products/proxmox-virtual-environment/overview), with the gateway running as a dedicated VM |
+| Gateway | [Debian](https://www.debian.org/) 13 PVE virtual machine |
 | Resources | 2 vCPU, 2 GB RAM, 16 GB disk |
 | Network | One bridged LAN interface with a static IPv4 address |
 | Mihomo | Native Linux binary at `/usr/local/bin/mihomo` |
@@ -181,7 +196,7 @@ State changes are logged and written to `/tmp/bypass-pbr.state`. If Debian is un
 
 ### Merlin
 
-- Asuswrt-Merlin with custom JFFS scripts enabled.
+- [Asuswrt-Merlin](https://www.asuswrt-merlin.net/) with custom JFFS scripts enabled. Download firmware only from the [official download page](https://www.asuswrt-merlin.net/download) after confirming that the router model is listed in the [supported-device documentation](https://github.com/Asuswrt-Merlin/asuswrt-merlin.ng/wiki/Supported-Devices).
 - SSH/root shell access.
 - Firmware utilities: `iptables`, `ipset`, `ip`, `curl`, `logger`, and `cru`.
 - Reachability to Debian TCP 9091.
@@ -340,13 +355,13 @@ This repository was originally designed, deployed, diagnosed, documented, and pu
 
 Special thanks to:
 
-- **ChatGPT and Codex by OpenAI**, for the architecture, implementation, troubleshooting, UI work, documentation, and ongoing maintenance workflow used to create this repository.
-- **Mihomo / MetaCubeX**, whose transparent proxy engine, controller API, provider model, and rule formats form the gateway data plane.
-- **Asuswrt-Merlin**, for the router platform, JFFS hooks, firewall environment, and policy-routing foundation used on the router side.
-- **Debian**, **systemd**, **nftables**, **iptables**, **iproute2**, **dnsmasq**, **nmap**, **Flask**, and **Gunicorn**, which provide the operating-system and control-plane building blocks.
-- **Proxmox VE**, used to host the reference Debian gateway VM.
-- **Geist** and **Reicon**, used by the bilingual management UI.
-- **Chrome DevTools**, **Modern Web Guidance**, and the interface-design guidance used to validate and refine the management experience.
+- [**ChatGPT**](https://chatgpt.com/) and [**Codex by OpenAI**](https://openai.com/codex/), for the architecture, implementation, troubleshooting, UI work, documentation, and ongoing maintenance workflow used to create this repository.
+- [**Mihomo / MetaCubeX**](https://github.com/MetaCubeX/mihomo), whose transparent proxy engine, Controller API, provider model, and rule formats form the gateway data plane.
+- [**Asuswrt-Merlin**](https://www.asuswrt-merlin.net/) and its [source repository](https://github.com/Asuswrt-Merlin/asuswrt-merlin.ng), for the router platform, JFFS hooks, firewall environment, and policy-routing foundation used on the router side.
+- [**Debian**](https://www.debian.org/), [**systemd**](https://systemd.io/), [**nftables**](https://www.netfilter.org/projects/nftables/), [**iptables**](https://www.netfilter.org/projects/iptables/), [**iproute2**](https://wiki.linuxfoundation.org/networking/iproute2), [**dnsmasq**](https://thekelleys.org.uk/dnsmasq/doc.html), [**nmap**](https://nmap.org/), [**Flask**](https://flask.palletsprojects.com/), and [**Gunicorn**](https://gunicorn.org/), which provide the operating-system and control-plane building blocks.
+- [**Proxmox VE**](https://www.proxmox.com/en/products/proxmox-virtual-environment/overview), used to host the reference Debian gateway VM.
+- [**Geist**](https://vercel.com/font) and [**Reicon**](https://reicon.dev/docs), used by the bilingual management UI.
+- [**Chrome DevTools**](https://developer.chrome.com/docs/devtools/), [**Modern Web Guidance**](https://developer.chrome.com/docs/modern-web-guidance), and its [source project](https://github.com/GoogleChrome/modern-web-guidance-src), used to validate and refine the management experience.
 
 No affiliation, endorsement, or warranty by these projects or vendors is implied. Their names identify the tools and open-source components used by the implementation.
 
