@@ -680,7 +680,13 @@ def router_policy():
         if write_devices(settings):
             subprocess.run(["systemctl", "restart", "mihomo-gateway-firewall"], check=True, timeout=15)
         devices = resolve_device_ips(settings)
-    return "\n".join(devices["rule"] + devices["global"]) + "\n", 200, {"Content-Type": "text/plain"}
+        selected = {value.upper() for values in settings.get("devices", {}).values() for value in values}
+        macs = sorted({
+            row.get("mac", "").upper() for row in load_clients()
+            if row.get("ip") and row.get("mac", "").upper() in selected
+        })
+    rows = devices["rule"] + devices["global"] + [f"mac:{value}" for value in macs]
+    return "\n".join(rows) + "\n", 200, {"Content-Type": "text/plain"}
 
 
 @app.post("/api/router-status")

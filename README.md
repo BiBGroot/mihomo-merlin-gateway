@@ -144,11 +144,12 @@ Every minute it:
 3. Uploads DHCP leases, the current client list, and NetworkMap data when available.
 4. Downloads source IPs for Rule Proxy and Global Proxy devices.
 5. Builds a replacement `ipset` and swaps it atomically.
-6. Ensures the `BYPASS_PBR` mangle chain and `BYPASS_DNS` nat chain are complete.
-7. DNATs ordinary TCP/UDP port 53 queries from selected clients to Debian port `1053`, with MASQUERADE preserving the Merlin conntrack return path.
-8. Marks other selected client-originated TCP and UDP with `0x178`.
-9. Routes marked traffic through configurable table `178` to Debian.
-10. Reports RTT, active state, and fail-open transitions.
+6. Atomically rebuilds `BYPASS_IPV6` and rejects forwarded IPv6 from selected device MAC addresses, preventing an IPv6 path from bypassing the IPv4 proxy policy.
+7. Ensures the `BYPASS_PBR` mangle chain and `BYPASS_DNS` nat chain are complete.
+8. DNATs ordinary TCP/UDP port 53 queries from selected clients to Debian port `1053`, with MASQUERADE preserving the Merlin conntrack return path.
+9. Marks other selected client-originated TCP and UDP with `0x178`.
+10. Routes marked traffic through configurable table `178` to Debian.
+11. Reports RTT, active state, and fail-open transitions.
 
 The mangle chain returns before marking:
 
@@ -168,6 +169,7 @@ Merlin removes its policy route and restores selected devices to normal direct r
 - Device policy retrieval fails.
 - iptables/ipset construction fails.
 - DNS redirection rule construction fails.
+- The selected-device IPv6 guard cannot be installed while IPv6 is enabled.
 - The policy route or rule cannot be activated.
 
 State changes are logged and written to `/tmp/bypass-pbr.state`. If Debian is unreachable during failure, Merlin retains the failure state and reports it after connectivity returns.
@@ -202,7 +204,7 @@ State changes are logged and written to `/tmp/bypass-pbr.state`. If Debian is un
 
 - [Asuswrt-Merlin](https://www.asuswrt-merlin.net/) with custom JFFS scripts enabled. Download firmware only from the [official download page](https://www.asuswrt-merlin.net/download) after confirming that the router model is listed in the [supported-device documentation](https://github.com/Asuswrt-Merlin/asuswrt-merlin.ng/wiki/Supported-Devices).
 - SSH/root shell access.
-- Firmware utilities: `iptables`, `ipset`, `ip`, `curl`, `logger`, and `cru`.
+- Firmware utilities: `iptables`, `ip6tables`, `ipset`, `ip`, `curl`, `logger`, and `cru`.
 - Reachability to Debian TCP 9091.
 
 This repository contains no Mihomo binary, proxy node, subscription, credential, SSH key, or TLS private key.
@@ -296,6 +298,7 @@ On Merlin:
 cat /tmp/bypass-pbr.state
 ipset list BYPASS_PROXY
 iptables -t mangle -S BYPASS_PBR
+ip6tables -S BYPASS_IPV6
 ip rule show
 ip route show table 178
 ```
@@ -350,7 +353,7 @@ Runtime files are removed. `/etc/mihomo-gateway` and `/var/backups/mihomo-gatewa
 
 - ARP discovery covers only reachable devices in the same Layer-2 broadcast domain. Sleeping clients, isolated Wi-Fi clients, and separate VLANs may not appear.
 - A randomized private MAC is treated as a new device.
-- IPv6 transparent proxying is not implemented; the generated profile sets `ipv6: false`.
+- IPv6 transparent proxying is not implemented. For Rule Proxy and Global Proxy devices, Merlin rejects forwarded IPv6 by source MAC so traffic cannot bypass the IPv4 policy. Direct devices retain normal IPv6 connectivity.
 - Default resolvers and rule sets reflect the reference deployment. Review them for the local network and jurisdiction.
 - The project does not manage Merlin firmware, install Mihomo binaries, provision proxy services, or guarantee performance on every kernel/router combination.
 - Subscription compatibility depends on Mihomo; the management service is not a universal subscription converter.

@@ -105,6 +105,7 @@ env \
   ./scripts/install-merlin.sh
 
 cat /tmp/bypass-pbr.state
+ip6tables -S BYPASS_IPV6
 ```
 
 The installer manages the JFFS runtime, credentials, service and firewall hooks, reconciliation job, ipset, mangle chain, and policy route. It does not require users to reproduce the underlying firewall rules manually.

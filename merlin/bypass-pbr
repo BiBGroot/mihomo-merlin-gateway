@@ -9,6 +9,7 @@ TABLE=${ROUTE_TABLE:-178}
 LAN_BRIDGE=${LAN_BRIDGE:-br0}
 CHAIN=BYPASS_PBR
 DNS_CHAIN=BYPASS_DNS
+IPV6_CHAIN=BYPASS_IPV6
 SET=BYPASS_PROXY
 LOCK=/tmp/bypass-pbr.lock
 STATE=/tmp/bypass-pbr.state
@@ -43,8 +44,35 @@ cleanup() {
   iptables -t nat -X "$DNS_CHAIN" 2>/dev/null || true
   while iptables -t nat -D POSTROUTING -m set --match-set "$SET" src -d "$VM" -p tcp --dport 1053 -j MASQUERADE 2>/dev/null; do :; done
   while iptables -t nat -D POSTROUTING -m set --match-set "$SET" src -d "$VM" -p udp --dport 1053 -j MASQUERADE 2>/dev/null; do :; done
+  if command -v ip6tables >/dev/null 2>&1; then
+    while ip6tables -D FORWARD -j "$IPV6_CHAIN" 2>/dev/null; do :; done
+    while ip6tables -D FORWARD -j "${IPV6_CHAIN}_NEW" 2>/dev/null; do :; done
+    ip6tables -F "$IPV6_CHAIN" 2>/dev/null || true
+    ip6tables -X "$IPV6_CHAIN" 2>/dev/null || true
+    ip6tables -F "${IPV6_CHAIN}_NEW" 2>/dev/null || true
+    ip6tables -X "${IPV6_CHAIN}_NEW" 2>/dev/null || true
+  fi
   while ip rule del fwmark "$MARK" table "$TABLE" 2>/dev/null; do :; done
   ip route flush table "$TABLE" 2>/dev/null || true
+}
+
+apply_ipv6_guard() {
+  [ -s /proc/net/if_inet6 ] || return 0
+  command -v ip6tables >/dev/null 2>&1 || return 1
+  [ -n "$proxy_macs" ] || return 1
+
+  while ip6tables -D FORWARD -j "${IPV6_CHAIN}_NEW" 2>/dev/null; do :; done
+  ip6tables -F "${IPV6_CHAIN}_NEW" 2>/dev/null || true
+  ip6tables -X "${IPV6_CHAIN}_NEW" 2>/dev/null || true
+  ip6tables -N "${IPV6_CHAIN}_NEW" || return 1
+  for mac in $proxy_macs; do
+    ip6tables -A "${IPV6_CHAIN}_NEW" -m mac --mac-source "$mac" -j REJECT || return 1
+  done
+  ip6tables -I FORWARD 1 -j "${IPV6_CHAIN}_NEW" || return 1
+  while ip6tables -D FORWARD -j "$IPV6_CHAIN" 2>/dev/null; do :; done
+  ip6tables -F "$IPV6_CHAIN" 2>/dev/null || true
+  ip6tables -X "$IPV6_CHAIN" 2>/dev/null || true
+  ip6tables -E "${IPV6_CHAIN}_NEW" "$IPV6_CHAIN" || return 1
 }
 
 rule_exists() {
@@ -83,6 +111,7 @@ curl_api --data-binary @/var/lib/misc/dnsmasq.leases "https://$VM:9091/api/lease
 curl_api -H 'Content-Type: application/json' --data-binary @/tmp/clientlist.json "https://$VM:9091/api/clientlist" >/dev/null 2>&1 || true
 curl_api -H 'Content-Type: application/json' --data-binary @/jffs/nmp_cl_json.js "https://$VM:9091/api/networkmap" >/dev/null 2>&1 || true
 policy=$(curl_api "https://$VM:9091/api/router-policy") || { cleanup; log_state "fail-open: policy fetch failed"; exit 0; }
+proxy_macs=$(printf '%s\n' "$policy" | sed -n 's/^mac:\([0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]\)$/\1/p')
 
 ipset create ${SET}_NEW hash:ip family inet -exist
 ipset flush ${SET}_NEW
@@ -98,6 +127,12 @@ device_count=$(ipset list "$SET" 2>/dev/null | sed -n 's/^Number of entries: //p
 if [ "$device_count" -eq 0 ]; then
   cleanup
   log_state "direct: no proxy devices selected"
+  exit 0
+fi
+
+if ! apply_ipv6_guard; then
+  cleanup
+  log_state "fail-open: IPv6 guard update failed"
   exit 0
 fi
 
@@ -159,4 +194,4 @@ if ! iptables -t mangle -C PREROUTING -j "$CHAIN" 2>/dev/null && \
   log_state "fail-open: policy activation failed"
   exit 0
 fi
-log_state "active: $device_count proxy device(s), DNAT replies direct"
+log_state "active: $device_count proxy device(s), IPv6 blocked, DNAT replies direct"

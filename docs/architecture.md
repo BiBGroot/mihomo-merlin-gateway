@@ -24,6 +24,7 @@ This repository therefore implements full TPROXY **through the combined system**
 4. Private, multicast, and link-local destinations return early on both systems and never enter the proxy path.
 5. Return traffic from established inbound DNAT connections returns early on Merlin, preserving the original NAT and conntrack path.
 6. Merlin's `BYPASS_DNS` chain DNATs ordinary TCP and UDP port 53 queries from selected devices to Debian port `1053`. MASQUERADE ensures that DNS replies return through Merlin for reverse NAT.
+7. Because the data plane is IPv4-only, Merlin's `BYPASS_IPV6` chain rejects forwarded IPv6 from selected device MAC addresses. Direct devices retain their normal IPv6 path.
 
 ## Control plane
 
@@ -42,6 +43,7 @@ Merlin removes policy routing and restores normal direct routing through the pri
 - device policy retrieval fails;
 - an iptables or ipset update fails;
 - a DNS redirection rule update fails; or
+- the IPv6 guard cannot be installed while IPv6 is enabled; or
 - policy-route installation fails.
 
 If the gateway is unreachable when a failure occurs, Merlin records the reason in the router state file and reports it after connectivity is restored.

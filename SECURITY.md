@@ -26,6 +26,7 @@ The Web UI is an administrative service for a trusted LAN. It is not designed to
 - The generated self-signed certificate provides encryption, not public identity assurance. Verify its fingerprint or replace it with a certificate issued by a trusted private CA.
 - Keep the Mihomo controller on `127.0.0.1:9090`.
 - Retain fail-open behavior so clients return to the normal direct route when the gateway becomes unhealthy.
+- Selected proxy devices use an IPv6 forwarding guard because the transparent data plane is IPv4-only. Verify `BYPASS_IPV6` after enabling IPv6 on Merlin.
 - Protect PVE, Debian, and Merlin administrative interfaces independently. This repository does not configure PVE authentication or its management firewall.
 - Treat backups as production secrets: they contain the full proxy configuration and credentials.
 - Review third-party subscription and rule-provider URLs before use. They receive network requests from the gateway and may reveal its public address.
