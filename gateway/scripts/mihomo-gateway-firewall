@@ -2,7 +2,9 @@
 set -eu
 
 DEVICES=/etc/mihomo-gateway/devices.conf
+# shellcheck disable=SC1091
 . /etc/mihomo-gateway/site.env
+# shellcheck disable=SC1090
 . "$DEVICES"
 
 RULESET=$(mktemp /tmp/mihomo-gateway-nft.XXXXXX)

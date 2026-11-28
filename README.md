@@ -209,6 +209,19 @@ This repository contains no Mihomo binary, proxy node, subscription, credential,
 
 ## Installation
 
+### Release deployment: PVE LXC plus Merlin package
+
+GitHub Releases provide a paired, ready-to-install deployment for operators who use Proxmox VE:
+
+- a complete Debian 13 PVE LXC template with Mihomo, nftables integration, the management UI, monitoring, discovery, backups, and systemd services preinstalled; and
+- a matching Asuswrt-Merlin package containing the installer, uninstaller, and managed `bypass-pbr` runtime.
+
+The Merlin package is part of the supported deployment, not an optional example. Its installer creates the JFFS files, hooks, scheduled reconciliation, ipset, mangle chain, DNS redirection, policy route, and fail-open behavior automatically. Users do not need to reconstruct router rules by hand.
+
+Follow [PVE LXC release deployment](docs/pve-lxc-deployment.md) to restore the template, initialize the gateway, and install the matching Merlin package. Use assets from the same version and verify `SHA256SUMS` before installation.
+
+The PVE template is for x86-64 privileged LXC on a dedicated gateway container. Independent Debian hosts should use the native installation below.
+
 ### 1. Prepare Mihomo
 
 Install a trusted Mihomo binary for the gateway architecture and verify:
@@ -340,9 +353,9 @@ gateway/scripts/    nftables and backup scripts
 gateway/systemd/    service and timer units
 gateway/config/     sysctl, logrotate, journald settings
 merlin/             Merlin policy-routing runtime
-scripts/            install, uninstall, repository checks
+scripts/            native install, PVE template build/setup, uninstall, checks
 examples/           secret-free examples
-docs/               architecture notes
+docs/               architecture and PVE LXC deployment notes
 ```
 
 ## Development checks

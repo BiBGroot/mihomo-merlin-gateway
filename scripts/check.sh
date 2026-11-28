@@ -11,6 +11,8 @@ if command -v shellcheck >/dev/null 2>&1; then
   shellcheck -s sh \
     "$ROOT/scripts/install-gateway.sh" \
     "$ROOT/scripts/install-merlin.sh" \
+    "$ROOT/scripts/setup-preinstalled-gateway.sh" \
+    "$ROOT/scripts/build-pve-template.sh" \
     "$ROOT/scripts/uninstall-merlin.sh" \
     "$ROOT/scripts/uninstall-gateway.sh" \
     "$ROOT/gateway/scripts/mihomo-gateway-firewall" \
@@ -20,6 +22,8 @@ else
   for file in \
     "$ROOT/scripts/install-gateway.sh" \
     "$ROOT/scripts/install-merlin.sh" \
+    "$ROOT/scripts/setup-preinstalled-gateway.sh" \
+    "$ROOT/scripts/build-pve-template.sh" \
     "$ROOT/scripts/uninstall-merlin.sh" \
     "$ROOT/scripts/uninstall-gateway.sh" \
     "$ROOT/gateway/scripts/mihomo-gateway-firewall" \

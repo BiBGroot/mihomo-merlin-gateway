@@ -1,0 +1,73 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install template tools
+        run: sudo apt-get update && sudo apt-get install -y debootstrap zstd
+
+      - name: Build PVE Debian template
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME:-manual-${GITHUB_SHA::7}}"
+          mkdir -p dist
+          sudo ./scripts/build-pve-template.sh \
+            "$version" \
+            "$PWD/dist/mihomo-merlin-gateway-debian13-pve-amd64-${version}.tar.zst"
+          sudo chown -R "$USER:$USER" dist
+
+      - name: Build Merlin package
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME:-manual-${GITHUB_SHA::7}}"
+          root="mihomo-merlin-gateway-${version}"
+          mkdir -p "dist/${root}/scripts" "dist/${root}/merlin"
+          cp scripts/install-merlin.sh scripts/uninstall-merlin.sh "dist/${root}/scripts/"
+          cp merlin/bypass-pbr "dist/${root}/merlin/"
+          cp docs/merlin-release-readme.md "dist/${root}/README.md"
+          cp LICENSE "dist/${root}/"
+          tar -C dist -czf "dist/mihomo-merlin-gateway-merlin-${version}.tar.gz" "${root}"
+          cd dist
+          sha256sum \
+            "mihomo-merlin-gateway-debian13-pve-amd64-${version}.tar.zst" \
+            "mihomo-merlin-gateway-merlin-${version}.tar.gz" \
+            > SHA256SUMS
+          rm -rf "$root"
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mihomo-merlin-gateway-${{ github.ref_name }}
+          path: |
+            dist/*.tar.zst
+            dist/*.tar.gz
+            dist/SHA256SUMS
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/*.tar.zst \
+            dist/*.tar.gz \
+            dist/SHA256SUMS \
+            --generate-notes \
+            --title "Mihomo Merlin Gateway $GITHUB_REF_NAME" \
+            --notes "Paired deployment: restore the Debian 13 PVE LXC template and install the matching Merlin package. Read docs/pve-lxc-deployment.md before installation. Independent Debian hosts should use scripts/install-gateway.sh."

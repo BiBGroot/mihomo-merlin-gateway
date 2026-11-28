@@ -30,6 +30,18 @@ The Web UI is an administrative service for a trusted LAN. It is not designed to
 - Treat backups as production secrets: they contain the full proxy configuration and credentials.
 - Review third-party subscription and rule-provider URLs before use. They receive network requests from the gateway and may reveal its public address.
 
+## PVE LXC release
+
+The released Debian template must run as a dedicated privileged PVE LXC because TPROXY, nftables, packet marks, policy routing, and sysctls require network-administration capabilities in the container's network namespace. A privileged LXC has a materially larger host-security impact than an unprivileged application container.
+
+- Run the template only on a trusted PVE host and a dedicated gateway container.
+- Do not add unrelated services, credentials, mounts, or device passthrough to that container.
+- Verify `SHA256SUMS` from the matching GitHub Release before restoring the template or installing the Merlin package.
+- Keep PVE console access and a recoverable snapshot before upgrades.
+- Load only the required TPROXY kernel modules on the PVE host.
+- Do not expose the management service or SSH port to the Internet.
+- Install the paired Merlin package only after the Debian health checks pass; remove Merlin policy routing before destroying or rebuilding the container.
+
 ## Screenshot and log redaction
 
 Before publishing a screenshot or log:

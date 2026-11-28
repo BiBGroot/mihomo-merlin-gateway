@@ -2,6 +2,7 @@
 set -eu
 
 CONFIG=/jffs/configs/mihomo-gateway.conf
+# shellcheck disable=SC1090
 [ -r "$CONFIG" ] && . "$CONFIG"
 TABLE=${ROUTE_TABLE:-178}
 

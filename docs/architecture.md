@@ -8,6 +8,8 @@ Full transparent proxying is deliberately moved to Debian. This avoids treating 
 
 The split also reduces deployment cost and operational complexity for households, home labs, and small development organizations. An existing ASUS router can be paired with a low-cost physical Debian host or a small PVE virtual machine. Clients keep the ASUS router as their default gateway, require no local proxy software, and can be switched between direct, rule-proxy, and global-proxy modes centrally.
 
+For repeatable PVE deployment, releases package the Debian side as a complete privileged LXC template and package the Merlin side separately for installation under JFFS. The LXC template preinstalls the data plane and management services; the Merlin package installs the router hooks, reconciliation job, device-selection path, and fail-open behavior. Neither artifact is presented as a complete gateway by itself.
+
 This repository therefore implements full TPROXY **through the combined system**, not inside the ASUS router itself. Its boundary is intentional:
 
 - ASUS/Broadcom and Asuswrt-Merlin retain the optimized wireless and router control plane.

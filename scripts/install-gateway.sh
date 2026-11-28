@@ -11,7 +11,7 @@ set -eu
 [ "$(id -u)" -eq 0 ] || { echo "run as root" >&2; exit 1; }
 command -v mihomo >/dev/null 2>&1 || { echo "install mihomo at /usr/local/bin/mihomo first" >&2; exit 1; }
 
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 apt-get update
 apt-get install -y dnsutils gunicorn nmap nftables openssl python3-flask python3-yaml
 

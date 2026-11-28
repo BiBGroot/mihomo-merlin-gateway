@@ -5,7 +5,7 @@ set -eu
 : "${WEB_AUTH_USER:?set WEB_AUTH_USER}"
 : "${WEB_AUTH_PASSWORD:?set WEB_AUTH_PASSWORD}"
 
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 install -m 755 "$ROOT/merlin/bypass-pbr" /jffs/scripts/bypass-pbr
 cat > /jffs/configs/mihomo-gateway.conf <<EOF
 VM=$GATEWAY_IP
