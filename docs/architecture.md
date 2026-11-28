@@ -1,5 +1,19 @@
 # Architecture
 
+## Design objective
+
+The reference deployment uses a supported ASUS router with the vendor-tuned Broadcom wireless stack and Asuswrt-Merlin as the permanent LAN edge. That platform remains responsible for Wi-Fi, AiMesh, DHCP, NAT, firewalling, DDNS, port forwarding, and ordinary direct Internet access.
+
+Full transparent proxying is deliberately moved to Debian. This avoids treating a router firmware upgrade or kernel modification as a prerequisite for complete TCP and UDP TPROXY support, while retaining the wireless performance and hardware integration for which the ASUS platform was selected. Merlin performs only device selection and policy routing; Debian provides nftables, policy routing, Mihomo, DNS handling, monitoring, and lifecycle management.
+
+The split also reduces deployment cost and operational complexity for households, home labs, and small development organizations. An existing ASUS router can be paired with a low-cost physical Debian host or a small PVE virtual machine. Clients keep the ASUS router as their default gateway, require no local proxy software, and can be switched between direct, rule-proxy, and global-proxy modes centrally.
+
+This repository therefore implements full TPROXY **through the combined system**, not inside the ASUS router itself. Its boundary is intentional:
+
+- ASUS/Broadcom and Asuswrt-Merlin retain the optimized wireless and router control plane.
+- Debian and Mihomo provide the Linux transparent-proxy data plane.
+- The management service joins device policy, proxy configuration, observation, audit, and fail-open behavior into one workflow.
+
 ## Data plane
 
 1. Merlin's `BYPASS_PBR` chain marks traffic only from source devices selected in the management interface.

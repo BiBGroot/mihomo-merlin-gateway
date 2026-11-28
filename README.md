@@ -1,6 +1,8 @@
 # Mihomo Merlin Gateway
 
-A lightweight, self-hosted transparent proxy gateway for a Debian host and an Asuswrt-Merlin router. Merlin decides **which LAN devices** are redirected; Debian and Mihomo handle transparent proxying, routing rules, subscriptions, policy sets, monitoring, and the management UI.
+A lightweight, self-hosted gateway that preserves the optimized Wi-Fi and routing capabilities of a supported ASUS/Broadcom router while adding a complete Linux-based Mihomo TPROXY data plane. Asuswrt-Merlin decides **which LAN devices** are redirected; Debian and Mihomo handle transparent proxying, routing rules, subscriptions, policy sets, monitoring, and the management UI.
+
+The project resolves a practical trade-off: replacing an ASUS router with a general-purpose routing platform may give the operator full Linux transparent-proxy primitives but can give up the vendor-tuned Broadcom wireless stack, hardware integration, AiMesh, and familiar router management. Keeping Asuswrt-Merlin preserves those strengths, but the router firmware and kernel may not expose the complete TPROXY environment required by a modern Mihomo gateway. This design separates those responsibilities instead of forcing one device to do both.
 
 > [!CAUTION]
 > **For technical research, interoperability testing, and lawful network administration only.** Illegal use is strictly prohibited. Do not use this project to bypass, evade, or violate Internet-access controls, telecommunications regulations, sanctions, service agreements, or any other applicable law, especially in jurisdictions where Internet access is regulated. You are solely responsible for obtaining authorization and complying with local law. The maintainers do not provide proxy services, nodes, subscriptions, credentials, or legal advice.
@@ -33,18 +35,20 @@ Merlin remains the DHCP server, Wi-Fi access point, NAT/firewall, and default ga
 
 ## Why this project is useful
 
+The primary value is not simply running Mihomo beside an ASUS router. It is preserving the router's optimized Broadcom Wi-Fi role while moving full TPROXY processing to an inexpensive Debian host or PVE virtual machine. The router continues to provide Wi-Fi, AiMesh, DHCP, NAT, DDNS, port forwarding, and its normal administration experience; Debian supplies the Linux packet-processing capabilities that the router firmware does not need to carry.
+
 This project does not replace Asuswrt-Merlin, Mihomo, or a Mihomo dashboard. It connects capabilities that their standard interfaces usually leave as separate administration tasks:
 
 | Existing platform | What it already does well | What this repository adds |
 | --- | --- | --- |
-| Asuswrt-Merlin | Routing, Wi-Fi, DHCP, firewalling, NAT, DDNS, and port forwarding | Per-device Direct, Rule Proxy, and Global Proxy selection without moving the LAN default gateway or installing a proxy client on each device |
+| Asuswrt-Merlin on a supported ASUS/Broadcom router | Vendor-tuned Wi-Fi, AiMesh, hardware integration, DHCP, firewalling, NAT, DDNS, and port forwarding | Per-device Direct, Rule Proxy, and Global Proxy selection without replacing the wireless router, modifying its kernel, or installing a proxy client on each device |
 | Mihomo | Proxy protocols, policy groups, DNS, rule providers, and transparent-proxy listeners | Generated and validated gateway configuration, manual-server-only Auto policy, subscription separation, and an operator-oriented configuration workflow |
 | Mihomo dashboards | Controller visibility, connection inspection, and policy-group selection | Device inventory, router policy state, per-device counters, DNS-path visibility, line-quality history, audit events, and fail-open history in one interface |
 | A conventional Debian gateway | Full Linux routing and firewall capability | Reproducible nftables TPROXY rules, systemd lifecycle management, safe configuration replacement, discovery, monitoring, rotation, and backups |
 
 The practical result is selective transparent proxying for devices that cannot run a client, while ordinary devices keep the router's normal WAN path. Proxy processing runs on Debian instead of depending on router kernel support for TPROXY. Existing inbound services, including DDNS plus port forwarding, retain their original conntrack return path. If the Debian gateway or its policy API fails, Merlin removes the policy route and returns selected clients to direct access.
 
-This combination is most useful in a home lab or an authorized small-network environment where the operator wants router-level device selection, a full Linux/Mihomo data plane, and a single place to understand both systems. It avoids firmware modification beyond supported Asuswrt-Merlin JFFS hooks, does not require changing every client's default gateway, and can be removed without replacing the router's core network role.
+For a household, home lab, or small development organization, this lowers both deployment cost and configuration complexity. The operator can reuse the existing high-performance ASUS wireless router and add a low-cost Debian machine or PVE VM instead of buying and maintaining a second high-end routing platform. Client gateways do not need to be changed individually, proxy software does not need to be installed on every endpoint, and device policy, subscriptions, rules, health, traffic, and fail-open state are managed in one workflow. The integration uses supported Asuswrt-Merlin JFFS hooks and can be removed without replacing the router's core network role.
 
 ![Sanitized Mihomo gateway dashboard](docs/assets/dashboard-sanitized.png)
 
