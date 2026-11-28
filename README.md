@@ -382,7 +382,7 @@ This repository was originally designed, deployed, diagnosed, documented, and pu
 
 Special thanks to:
 
-- [**ChatGPT**](https://chatgpt.com/) and [**Codex by OpenAI**](https://openai.com/codex/), for the architecture, implementation, troubleshooting, UI work, documentation, and ongoing maintenance workflow used to create this repository.
+- [**ChatGPT**](https://chatgpt.com/) and [**Codex by OpenAI**](https://openai.com/codex/), for coding, debugging, testing, and optimization support.
 - [**Mihomo / MetaCubeX**](https://github.com/MetaCubeX/mihomo), whose transparent proxy engine, Controller API, provider model, and rule formats form the gateway data plane.
 - [**Asuswrt-Merlin**](https://www.asuswrt-merlin.net/) and its [source repository](https://github.com/Asuswrt-Merlin/asuswrt-merlin.ng), for the router platform, JFFS hooks, firewall environment, and policy-routing foundation used on the router side.
 - [**Debian**](https://www.debian.org/), [**systemd**](https://systemd.io/), [**nftables**](https://www.netfilter.org/projects/nftables/), [**iptables**](https://www.netfilter.org/projects/iptables/), [**iproute2**](https://wiki.linuxfoundation.org/networking/iproute2), [**dnsmasq**](https://thekelleys.org.uk/dnsmasq/doc.html), [**nmap**](https://nmap.org/), [**Flask**](https://flask.palletsprojects.com/), and [**Gunicorn**](https://gunicorn.org/), which provide the operating-system and control-plane building blocks.
