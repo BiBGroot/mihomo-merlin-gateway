@@ -39,7 +39,7 @@ cp -L --remove-destination /etc/resolv.conf "$ROOTFS/etc/resolv.conf"
 chroot "$ROOTFS" apt-get update
 chroot "$ROOTFS" env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
   ca-certificates curl dnsutils gunicorn iproute2 iptables logrotate nmap nftables \
-  openssh-server openssl procps python3 python3-flask python3-yaml systemd systemd-sysv
+  openssh-server openssl procps python3 python3-flask python3-yaml smartdns systemd systemd-sysv
 
 curl -fL "https://github.com/MetaCubeX/mihomo/releases/download/$MIHOMO_VERSION/mihomo-linux-amd64-$MIHOMO_VERSION.gz" \
   | gzip -d > "$ROOTFS/usr/local/bin/mihomo"
@@ -58,6 +58,8 @@ install -m 0755 "$ROOT/gateway/app/discover.py" "$ROOTFS/opt/mihomo-gateway/disc
 install -m 0644 "$ROOT/gateway/app/web/index.html" "$ROOTFS/opt/mihomo-gateway/web/index.html"
 install -m 0755 "$ROOT/gateway/scripts/mihomo-gateway-firewall" "$ROOTFS/usr/local/sbin/mihomo-gateway-firewall"
 install -m 0755 "$ROOT/gateway/scripts/mihomo-gateway-backup" "$ROOTFS/usr/local/sbin/mihomo-gateway-backup"
+install -m 0755 "$ROOT/gateway/scripts/mihomo-gateway-update-lists" "$ROOTFS/usr/local/sbin/mihomo-gateway-update-lists"
+install -D -m 0644 "$ROOT/gateway/config/smartdns-mihomo.conf" "$ROOTFS/etc/smartdns/smartdns.conf"
 install -m 0755 "$ROOT/scripts/setup-preinstalled-gateway.sh" "$ROOTFS/usr/local/sbin/mihomo-gateway-setup"
 install -m 0644 "$ROOT/examples/settings.example.json" "$ROOTFS/usr/share/mihomo-gateway/settings.example.json"
 install -m 0644 "$ROOT/gateway/config/mihomo-gateway-logrotate" "$ROOTFS/etc/logrotate.d/mihomo-gateway"

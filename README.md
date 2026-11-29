@@ -177,7 +177,7 @@ State changes are logged and written to `/tmp/bypass-pbr.state`. If Debian is un
 
 Recovery requires three successful health checks before traffic is redirected again. During recovery, devices remain on direct routing. Checks normally run once per minute; this is eventual fail-open recovery, not uninterrupted high availability. See [Reliability behavior](docs/reliability.md) for validation limits and migration details.
 
-Rule-mode devices use an nftables Chinese IPv4 destination set to bypass Mihomo, with SNAT preserving the return path. Global-mode devices keep their explicit global policy. The weekly list updater validates input and rejects IPv4 coverage changes greater than 20 percent. Failed downloads leave installed lists intact; list activation is not a fully transactional multi-file operation.
+Rule-mode devices use an nftables Chinese IPv4 destination set to bypass Mihomo, with SNAT preserving the return path. Global-mode devices keep their explicit global policy. The weekly list updater validates input and rejects IPv4 coverage changes greater than 20 percent. Updates are serialized and reported activation failures restore previous lists. Failed downloads leave installed lists intact; list activation is not a fully transactional multi-file operation.
 
 ## Network contract
 

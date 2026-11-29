@@ -1,6 +1,8 @@
 #!/bin/sh
 set -eu
 STATE=/var/lib/mihomo-gateway
+exec 9>"$STATE/lists.lock"
+flock -n 9 || exit 0
 TMP=$(mktemp -d "$STATE/lists.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 curl -fsSL --max-time 60 https://raw.githubusercontent.com/17mon/china_ip_list/master/china_ip_list.txt -o "$TMP/cn_ipv4.txt"
@@ -28,7 +30,21 @@ if any(not re.fullmatch(r"[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)+", line) for line i
 PY
 install -m 644 "$TMP/cn4" "$STATE/cn_ipv4.txt.new"
 install -m 644 "$TMP/domains" /etc/smartdns/cn_domains.txt.new
+[ ! -f "$STATE/cn_ipv4.txt" ] || cp -p "$STATE/cn_ipv4.txt" "$TMP/old-cn4"
+[ ! -f /etc/smartdns/cn_domains.txt ] || cp -p /etc/smartdns/cn_domains.txt "$TMP/old-domains"
 mv "$STATE/cn_ipv4.txt.new" "$STATE/cn_ipv4.txt"
-mv /etc/smartdns/cn_domains.txt.new /etc/smartdns/cn_domains.txt
-/usr/local/sbin/mihomo-gateway-firewall
-systemctl reload-or-restart smartdns
+if mv /etc/smartdns/cn_domains.txt.new /etc/smartdns/cn_domains.txt &&
+   /usr/local/sbin/mihomo-gateway-firewall &&
+   systemctl reload-or-restart smartdns; then
+  exit 0
+fi
+if [ -f "$TMP/old-cn4" ] && [ -f "$TMP/old-domains" ]; then
+  cp -p "$TMP/old-cn4" "$STATE/cn_ipv4.txt.restore"
+  cp -p "$TMP/old-domains" /etc/smartdns/cn_domains.txt.restore
+  mv "$STATE/cn_ipv4.txt.restore" "$STATE/cn_ipv4.txt"
+  mv /etc/smartdns/cn_domains.txt.restore /etc/smartdns/cn_domains.txt
+  /usr/local/sbin/mihomo-gateway-firewall
+  systemctl reload-or-restart smartdns
+fi
+echo "Routing list activation failed" >&2
+exit 1

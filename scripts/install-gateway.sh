@@ -57,6 +57,7 @@ fi
 chmod 600 /etc/mihomo-gateway/tls/server.key
 
 if [ ! -f /etc/mihomo-gateway/config.yaml ]; then
+  CONTROLLER_SECRET=$(python3 -c 'import json; print(json.load(open("/etc/mihomo-gateway/settings.json"))["controller_secret"])')
   cat > /etc/mihomo-gateway/config.yaml <<EOF
 allow-lan: false
 mode: rule
@@ -88,6 +89,7 @@ fi
 /usr/local/sbin/mihomo-gateway-update-lists
 systemctl enable --now mihomo-gateway-firewall.service mihomo.service mihomo-gateway-web.service mihomo-monitor.timer mihomo-discovery.timer mihomo-gateway-backup.timer
 systemctl enable --now smartdns.service mihomo-gateway-lists.timer mihomo-gateway-rps.service
+systemctl reload mihomo-gateway-web
 
 echo "Gateway UI: https://$GATEWAY_IP:9091/"
 echo "Add at least one manual server or subscription before installing the Merlin policy script."

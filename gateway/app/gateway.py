@@ -454,10 +454,19 @@ def apply_settings_locked(settings):
     new_config = open(candidate, encoding="utf-8").read()
     settings_changed = settings != old_settings
     config_changed = new_config != old_config
+    backups = {}
     try:
         for source in (SETTINGS, CONFIG):
             if os.path.exists(source):
-                shutil.copy2(source, source + ".bak")
+                backup = source + ".rollback.new"
+                shutil.copy2(source, backup)
+                backups[source] = backup
+    except Exception:
+        for path in list(backups.values()) + [source + ".rollback.new", candidate]:
+            if os.path.exists(path):
+                os.unlink(path)
+        raise
+    try:
         if settings_changed:
             with open(settings_candidate, "w", encoding="utf-8") as handle:
                 json.dump(settings, handle, ensure_ascii=False, indent=2)
@@ -473,14 +482,13 @@ def apply_settings_locked(settings):
             subprocess.run(["systemctl", "restart", "mihomo"], check=True, timeout=20)
             wait_core()
     except Exception:
-        for source in (SETTINGS, CONFIG):
-            if os.path.exists(source + ".bak"):
-                shutil.copy2(source + ".bak", source)
+        for source, backup in backups.items():
+            os.replace(backup, source)
         write_devices(load_settings())
         subprocess.run(["systemctl", "restart", "mihomo-gateway-firewall", "mihomo"], check=False, timeout=30)
         raise
     finally:
-        for path in (candidate, settings_candidate):
+        for path in (candidate, settings_candidate, *backups.values()):
             if os.path.exists(path):
                 os.unlink(path)
 

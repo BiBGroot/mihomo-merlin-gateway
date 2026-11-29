@@ -72,6 +72,7 @@ fi
 
 sysctl --system >/dev/null
 systemctl daemon-reload
+/usr/local/sbin/mihomo-gateway-update-lists
 systemctl enable --now \
   mihomo.service \
   mihomo-gateway-firewall.service \
@@ -79,6 +80,7 @@ systemctl enable --now \
   mihomo-monitor.timer \
   mihomo-discovery.timer \
   mihomo-gateway-backup.timer
+systemctl enable --now smartdns mihomo-gateway-lists.timer mihomo-gateway-rps
 
 echo "Gateway UI: https://$GATEWAY_IP:9091/"
 echo "Add a manual server or subscription before installing the paired Merlin package."

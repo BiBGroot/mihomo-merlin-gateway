@@ -8,4 +8,8 @@ Merlin removes policy routing, DNS redirection, and the IPv6 guard when gateway 
 
 Health checks cover services, DNS replies, TPROXY rules, listeners, and policy routing. They do not prove every application or external destination is reachable. WAN, router, power, and upstream failures remain outside this mechanism.
 
-Configuration saves validate the candidate and retain rollback copies. Routing-list installation and all disk-full/interrupted-update paths have not yet received exhaustive fault-injection testing. Do not describe this release as guaranteeing uninterrupted connectivity.
+Configuration saves validate the candidate and prepare operation-specific rollback copies before replacing active files. Backup preparation failure leaves active configuration untouched. Routing-list updates use an exclusive lock, stage both downloads, and restore installed lists after a reported activation failure. Power loss, SIGKILL, and disk-full paths have not received exhaustive fault-injection testing; the list pair is not a single atomic filesystem transaction. Do not describe this release as guaranteeing uninterrupted connectivity.
+
+The router allows up to 30 seconds for the gateway health response, accommodating the endpoint's bounded sequential checks. Other API calls retain their four-second timeout. A health failure can therefore take longer to detect than a simple connection refusal.
+
+For an online maintenance update, validate staged files, atomically rename them, and send HUP only to the Gunicorn master to replace workers gracefully. Do not restart Mihomo, SmartDNS, or networking, run the list updater, or reload packet-processing rules merely to load management code. Existing data-plane connections remain in place; client application behavior still requires observation.
