@@ -1,0 +1,7 @@
+[Unit]
+Description=Update Mihomo gateway routing lists
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/mihomo-gateway-update-lists

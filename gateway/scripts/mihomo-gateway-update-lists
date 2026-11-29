@@ -1,0 +1,34 @@
+#!/bin/sh
+set -eu
+STATE=/var/lib/mihomo-gateway
+TMP=$(mktemp -d "$STATE/lists.XXXXXX")
+trap 'rm -rf "$TMP"' EXIT HUP INT TERM
+curl -fsSL --max-time 60 https://raw.githubusercontent.com/17mon/china_ip_list/master/china_ip_list.txt -o "$TMP/cn_ipv4.txt"
+curl -fsSL --max-time 60 https://raw.githubusercontent.com/felixonmars/dnsmasq-china-list/master/accelerated-domains.china.conf -o "$TMP/cn_domains.conf"
+awk '/^([0-9]{1,3}\.){3}[0-9]{1,3}\/[0-9]+$/{print}' "$TMP/cn_ipv4.txt" | sort -u > "$TMP/cn4"
+[ "$(wc -l < "$TMP/cn4")" -gt 1000 ]
+sed -n 's/^server=\/\([^/]*\)\/.*/\1/p' "$TMP/cn_domains.conf" | sort -u > "$TMP/domains"
+[ "$(wc -l < "$TMP/domains")" -gt 10000 ]
+python3 - "$TMP/cn4" "$TMP/domains" "$STATE/cn_ipv4.txt" <<'PY'
+import ipaddress
+import pathlib
+import re
+import sys
+networks = [ipaddress.IPv4Network(line) for line in pathlib.Path(sys.argv[1]).read_text().splitlines()]
+if any(network.prefixlen < 8 or not network.network_address.is_global for network in networks):
+    raise SystemExit("Invalid public IPv4 routing list")
+previous = pathlib.Path(sys.argv[3])
+if previous.exists():
+    old = sum(ipaddress.IPv4Network(line).num_addresses for line in previous.read_text().splitlines())
+    new = sum(network.num_addresses for network in networks)
+    if not old * 0.8 <= new <= old * 1.2:
+        raise SystemExit("IPv4 coverage changed by more than 20%; retaining installed lists")
+if any(not re.fullmatch(r"[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)+", line) for line in pathlib.Path(sys.argv[2]).read_text().splitlines()):
+    raise SystemExit("Invalid domain routing list")
+PY
+install -m 644 "$TMP/cn4" "$STATE/cn_ipv4.txt.new"
+install -m 644 "$TMP/domains" /etc/smartdns/cn_domains.txt.new
+mv "$STATE/cn_ipv4.txt.new" "$STATE/cn_ipv4.txt"
+mv /etc/smartdns/cn_domains.txt.new /etc/smartdns/cn_domains.txt
+/usr/local/sbin/mihomo-gateway-firewall
+systemctl reload-or-restart smartdns

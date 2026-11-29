@@ -200,10 +200,10 @@ def build_config(settings):
         "sniffer": {"enable": True, "sniff": {"TLS": {"ports": [443]}, "HTTP": {"ports": [80, "8080-8880"], "override-destination": True}, "QUIC": {"ports": [443]}}},
         "dns": {
             "enable": True,
-            "listen": "0.0.0.0:1053",
+            "listen": "127.0.0.1:1054",
             "ipv6": False,
             "cache-algorithm": "arc",
-            "enhanced-mode": "fake-ip",
+            "enhanced-mode": "redir-host",
             "fake-ip-range": "198.18.0.1/16",
             "fake-ip-filter": ["*.lan", "*.local", "*.home.arpa", "router.asus.com"],
             "default-nameserver": ["223.5.5.5", "119.29.29.29"],
@@ -219,7 +219,7 @@ def build_config(settings):
             {"name": "tproxy-rule", "type": "tproxy", "listen": "0.0.0.0", "port": 7895, "udp": True},
             {"name": "tproxy-global", "type": "tproxy", "listen": "0.0.0.0", "port": 7896, "udp": True, "proxy": "PROXY"},
         ],
-        "rules": [f"RULE-SET,{x['name']},{x['target']}" for x in settings["rulesets"] if x.get("enabled", True)] + ["MATCH,PROXY"],
+        "rules": ["IP-CIDR,198.18.0.0/16,PROXY,no-resolve"] + [f"RULE-SET,{x['name']},{x['target']}" for x in settings["rulesets"] if x.get("enabled", True)] + ["MATCH,PROXY"],
     }
     cn_domain = next((x for x in settings["rulesets"] if x.get("enabled", True) and x["name"] == "cn_domain"), None)
     if cn_domain:
@@ -236,8 +236,12 @@ def write_devices(settings):
     old = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
     if content == old:
         return False
-    with open(path, "w", encoding="utf-8") as handle:
+    candidate = path + ".new"
+    with open(candidate, "w", encoding="utf-8") as handle:
         handle.write(content)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(candidate, path)
     return True
 
 
@@ -332,6 +336,7 @@ def data_plane_counters():
         "global_devices": {"packets": 0, "bytes": 0},
         "dns_tcp": {"packets": 0, "bytes": 0},
         "dns_udp": {"packets": 0, "bytes": 0},
+        "cn_direct": {"packets": 0, "bytes": 0},
         "devices": {},
     }
     try:
@@ -349,7 +354,7 @@ def data_plane_counters():
                     if "counter" in expression:
                         row[protocol] = expression["counter"]
                 continue
-            if name not in ("rule_devices", "global_devices", "dns_tcp", "dns_udp"):
+            if name not in ("rule_devices", "global_devices", "dns_tcp", "dns_udp", "cn_direct"):
                 continue
             for expression in rule.get("expr", []):
                 if "counter" in expression:
@@ -444,17 +449,29 @@ def apply_settings_locked(settings):
         os.unlink(candidate)
         raise ValueError((result.stdout + result.stderr).strip())
     settings_candidate = SETTINGS + ".new"
+    old_settings = load_settings()
+    old_config = open(CONFIG, encoding="utf-8").read() if os.path.exists(CONFIG) else ""
+    new_config = open(candidate, encoding="utf-8").read()
+    settings_changed = settings != old_settings
+    config_changed = new_config != old_config
     try:
         for source in (SETTINGS, CONFIG):
             if os.path.exists(source):
                 shutil.copy2(source, source + ".bak")
-        with open(settings_candidate, "w", encoding="utf-8") as handle:
-            json.dump(settings, handle, ensure_ascii=False, indent=2)
-        os.replace(settings_candidate, SETTINGS)
-        os.replace(candidate, CONFIG)
-        write_devices(settings)
-        subprocess.run(["systemctl", "restart", "mihomo-gateway-firewall", "mihomo"], check=True, timeout=30)
-        wait_core()
+        if settings_changed:
+            with open(settings_candidate, "w", encoding="utf-8") as handle:
+                json.dump(settings, handle, ensure_ascii=False, indent=2)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(settings_candidate, SETTINGS)
+        if config_changed:
+            os.replace(candidate, CONFIG)
+        devices_changed = write_devices(settings)
+        if devices_changed:
+            subprocess.run(["systemctl", "reload", "mihomo-gateway-firewall"], check=True, timeout=15)
+        if config_changed:
+            subprocess.run(["systemctl", "restart", "mihomo"], check=True, timeout=20)
+            wait_core()
     except Exception:
         for source in (SETTINGS, CONFIG):
             if os.path.exists(source + ".bak"):
@@ -517,7 +534,7 @@ def favicon():
 @app.get("/health")
 def health():
     checks = {}
-    for service in ("mihomo", "mihomo-gateway-firewall"):
+    for service in ("mihomo", "mihomo-gateway-firewall", "smartdns"):
         checks[service] = subprocess.run(
             ["systemctl", "is-active", "--quiet", service], timeout=3
         ).returncode == 0
@@ -546,6 +563,11 @@ def health():
         capture_output=True, text=True, timeout=3,
     ).stdout
     checks["policy_route"] = "fwmark 0x1 lookup 100" in rules and "local default dev lo" in routes
+    table = subprocess.run(["nft", "list", "table", "inet", "mihomo_gateway"], capture_output=True, text=True, timeout=3).stdout
+    checks["tproxy_rules"] = all(f"tproxy ip to :{port}" in table for port in (7895, 7896))
+    for domain in ("qq.com", "github.com"):
+        result = subprocess.run(["dig", "@127.0.0.1", "-p", "1053", domain, "A", "+short", "+tries=1", "+time=1"], capture_output=True, text=True, timeout=2)
+        checks["dns_" + domain] = result.returncode == 0 and any(re.fullmatch(r"\d+\.\d+\.\d+\.\d+", line) for line in result.stdout.splitlines())
     ok = all(checks.values())
     return jsonify(ok=ok, checks=checks), 200 if ok else 503
 
@@ -589,7 +611,17 @@ def monitor_state():
                        (SELECT round(100.0 * avg(ok), 1) FROM dns_samples d2
                         WHERE d2.profile=d.profile AND d2.ts >= strftime('%s','now')-86400) availability,
                        (SELECT round(avg(delay), 0) FROM dns_samples d2
-                        WHERE d2.profile=d.profile AND d2.ok=1 AND d2.ts >= strftime('%s','now')-86400) average_delay
+                        WHERE d2.profile=d.profile AND d2.ok=1 AND d2.ts >= strftime('%s','now')-86400) average_delay,
+                       (SELECT count(*) FROM dns_samples d2
+                        WHERE d2.profile=d.profile AND d2.ts >= strftime('%s','now')-86400) sample_count,
+                       (SELECT sum(ok) FROM dns_samples d2
+                        WHERE d2.profile=d.profile AND d2.ts >= strftime('%s','now')-86400) success_count,
+                       (SELECT count(*) - sum(ok) FROM dns_samples d2
+                        WHERE d2.profile=d.profile AND d2.ts >= strftime('%s','now')-86400) failure_count,
+                       (SELECT min(delay) FROM dns_samples d2
+                        WHERE d2.profile=d.profile AND d2.ok=1 AND d2.ts >= strftime('%s','now')-86400) min_delay,
+                       (SELECT max(delay) FROM dns_samples d2
+                        WHERE d2.profile=d.profile AND d2.ok=1 AND d2.ts >= strftime('%s','now')-86400) max_delay
                 FROM dns_samples d JOIN (
                     SELECT profile, max(ts) ts FROM dns_samples GROUP BY profile
                 ) latest ON latest.profile=d.profile AND latest.ts=d.ts

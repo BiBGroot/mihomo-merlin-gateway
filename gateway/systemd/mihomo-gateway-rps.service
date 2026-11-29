@@ -1,0 +1,12 @@
+[Unit]
+Description=Distribute Mihomo gateway receive processing
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/mihomo-gateway/site.env
+ExecStart=/bin/sh -c 'for queue in /sys/class/net/"$LAN_INTERFACE"/queues/rx-*/rps_cpus; do echo 1 > "$queue"; done'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

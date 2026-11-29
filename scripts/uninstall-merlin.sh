@@ -7,6 +7,13 @@ CONFIG=/jffs/configs/mihomo-gateway.conf
 TABLE=${ROUTE_TABLE:-178}
 
 cru d MihomoGateway 2>/dev/null || true
+cru d BypassPBR 2>/dev/null || true
+while iptables -t nat -D PREROUTING -j BYPASS_DNS 2>/dev/null; do :; done
+iptables -t nat -F BYPASS_DNS 2>/dev/null || true
+iptables -t nat -X BYPASS_DNS 2>/dev/null || true
+for protocol in tcp udp; do
+  while iptables -t nat -D POSTROUTING -m set --match-set BYPASS_PROXY src -d "${VM:-192.0.2.1}" -p "$protocol" --dport 1053 -j MASQUERADE 2>/dev/null; do :; done
+done
 sed -i '/# MIHOMO_GATEWAY/,+2d' /jffs/scripts/services-start 2>/dev/null || true
 sed -i '/# MIHOMO_GATEWAY/,+1d' /jffs/scripts/firewall-start 2>/dev/null || true
 iptables -t mangle -D PREROUTING -j BYPASS_PBR 2>/dev/null || true

@@ -13,7 +13,7 @@ command -v mihomo >/dev/null 2>&1 || { echo "install mihomo at /usr/local/bin/mi
 
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 apt-get update
-apt-get install -y dnsutils gunicorn nmap nftables openssl python3-flask python3-yaml
+apt-get install -y curl dnsutils gunicorn nmap nftables openssl python3-flask python3-yaml smartdns
 
 install -d -m 755 /opt/mihomo-gateway/web /etc/mihomo-gateway/tls /var/lib/mihomo-gateway /var/log/mihomo-gateway
 install -m 644 "$ROOT/gateway/app/gateway.py" /opt/mihomo-gateway/gateway.py
@@ -22,6 +22,8 @@ install -m 755 "$ROOT/gateway/app/discover.py" /opt/mihomo-gateway/discover.py
 install -m 644 "$ROOT/gateway/app/web/index.html" /opt/mihomo-gateway/web/index.html
 install -m 755 "$ROOT/gateway/scripts/mihomo-gateway-firewall" /usr/local/sbin/mihomo-gateway-firewall
 install -m 755 "$ROOT/gateway/scripts/mihomo-gateway-backup" /usr/local/sbin/mihomo-gateway-backup
+install -m 755 "$ROOT/gateway/scripts/mihomo-gateway-update-lists" /usr/local/sbin/mihomo-gateway-update-lists
+install -m 644 "$ROOT/gateway/config/smartdns-mihomo.conf" /etc/smartdns/smartdns.conf
 install -m 644 "$ROOT/gateway/systemd/"* /etc/systemd/system/
 install -m 644 "$ROOT/gateway/config/mihomo-gateway-logrotate" /etc/logrotate.d/mihomo-gateway
 install -D -m 644 "$ROOT/gateway/config/mihomo-journald.conf" /etc/systemd/journald.conf.d/mihomo-gateway.conf
@@ -77,7 +79,15 @@ fi
 python3 -m py_compile /opt/mihomo-gateway/gateway.py /opt/mihomo-gateway/monitor.py /opt/mihomo-gateway/discover.py
 sysctl --system >/dev/null
 systemctl daemon-reload
-systemctl enable --now mihomo.service mihomo-gateway-web.service mihomo-monitor.timer mihomo-discovery.timer mihomo-gateway-backup.timer
+if grep -q '1053' /etc/mihomo-gateway/config.yaml; then
+  sed 's/0.0.0.0:1053/127.0.0.1:1054/g' /etc/mihomo-gateway/config.yaml > /etc/mihomo-gateway/config.yaml.new
+  /usr/local/bin/mihomo -t -f /etc/mihomo-gateway/config.yaml.new
+  mv /etc/mihomo-gateway/config.yaml.new /etc/mihomo-gateway/config.yaml
+  systemctl restart mihomo
+fi
+/usr/local/sbin/mihomo-gateway-update-lists
+systemctl enable --now mihomo-gateway-firewall.service mihomo.service mihomo-gateway-web.service mihomo-monitor.timer mihomo-discovery.timer mihomo-gateway-backup.timer
+systemctl enable --now smartdns.service mihomo-gateway-lists.timer mihomo-gateway-rps.service
 
 echo "Gateway UI: https://$GATEWAY_IP:9091/"
 echo "Add at least one manual server or subscription before installing the Merlin policy script."
