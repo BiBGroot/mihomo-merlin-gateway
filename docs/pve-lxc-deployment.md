@@ -1,6 +1,6 @@
 # PVE LXC release deployment
 
-Each GitHub Release contains two matching assets:
+The release deployment uses two matching assets:
 
 - `mihomo-merlin-gateway-debian13-pve-amd64-VERSION.tar.zst`: a complete Debian 13 PVE LXC template with Mihomo, the management service, nftables integration, monitoring, discovery, backup tooling, and systemd units preinstalled;
 - `mihomo-merlin-gateway-merlin-VERSION.tar.gz`: the paired Asuswrt-Merlin installer, uninstaller, and policy-routing runtime.
@@ -8,6 +8,8 @@ Each GitHub Release contains two matching assets:
 Both sides are required. The PVE container supplies the full Linux TPROXY data plane. Merlin selects devices, preserves the ASUS router's Wi-Fi and normal routing role, and sends only selected traffic to the container.
 
 Independent Debian hosts do not need the template. Follow the native `scripts/install-gateway.sh` procedure in the main README instead.
+
+Release assets represent the code packaged for that release, not the current main branch. Existing archives may predate the SmartDNS/real-IP DNS implementation. Before upgrading, review the native installer and [reliability notes](reliability.md); do not assume that an older preinstalled template contains the current services. This documentation update does not rebuild release archives.
 
 ## Requirements
 

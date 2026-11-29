@@ -89,10 +89,10 @@ Capacity depends on protocol choice, CPU performance, concurrent connections, ru
 ### Generated Mihomo configuration
 
 - Rule mode with TLS, HTTP, and QUIC sniffing.
-- Fake-IP DNS using `198.18.0.0/16`.
+- Real-IP DNS using `redir-host`; new client answers do not depend on a Fake-IP mapping.
 - Router-side process lookup is disabled and concurrent TCP dialing across resolved IPs is enabled.
-- Merlin redirects ordinary TCP/UDP port 53 queries from Rule/Global clients to the gateway. CN rule-set domains use AliDNS/Tencent DoH while default foreign resolution follows the selected proxy.
-- DNS uses an ARC cache. Encrypted DNS, DoT, and DoQ are observed but are not blocked by default.
+- Merlin redirects ordinary TCP/UDP port 53 queries from Rule/Global clients to SmartDNS on port `1053`. Its Chinese-domain list uses the local CN resolver group; other queries go to Mihomo on loopback port `1054`, whose default upstream follows the selected proxy.
+- SmartDNS provides persistent caching, prefetching, and expired-answer serving; Mihomo uses an ARC cache. Encrypted DNS, DoT, and DoQ are observed but are not blocked by default.
 - Manual Hysteria2 and VLESS links, including TLS/WebSocket and REALITY/Vision fields used by Mihomo.
 - Multiple HTTP subscription providers with independent names, URLs, intervals, and enabled states.
 - Remote rule providers using `domain`, `ipcidr`, or `classical` behavior and `mrs`, `yaml`, or `text` format.
@@ -165,6 +165,7 @@ The script is installed through `services-start` and `firewall-start`; a Merlin 
 Merlin removes its policy route and restores selected devices to normal direct routing when:
 
 - Gateway credentials are missing.
+- The router-side gateway configuration is missing.
 - The Debian health endpoint fails.
 - Device policy retrieval fails.
 - iptables/ipset construction fails.
@@ -174,6 +175,10 @@ Merlin removes its policy route and restores selected devices to normal direct r
 
 State changes are logged and written to `/tmp/bypass-pbr.state`. If Debian is unreachable during failure, Merlin retains the failure state and reports it after connectivity returns.
 
+Recovery requires three successful health checks before traffic is redirected again. During recovery, devices remain on direct routing. Checks normally run once per minute; this is eventual fail-open recovery, not uninterrupted high availability. See [Reliability behavior](docs/reliability.md) for validation limits and migration details.
+
+Rule-mode devices use an nftables Chinese IPv4 destination set to bypass Mihomo, with SNAT preserving the return path. Global-mode devices keep their explicit global policy. The weekly list updater validates input and rejects IPv4 coverage changes greater than 20 percent. Failed downloads leave installed lists intact; list activation is not a fully transactional multi-file operation.
+
 ## Network contract
 
 | Endpoint | Access | Purpose |
@@ -182,7 +187,8 @@ State changes are logged and written to `/tmp/bypass-pbr.state`. If Debian is un
 | `GATEWAY_IP:9091/tcp` | Trusted LAN | HTTPS UI and router API |
 | `0.0.0.0:7895/tcp+udp` | TPROXY only | Rule-mode listener |
 | `0.0.0.0:7896/tcp+udp` | TPROXY only | Global-mode listener |
-| `GATEWAY_IP:1053/tcp+udp` | Merlin router only | Mihomo DNS for selected clients |
+| `GATEWAY_IP:1053/tcp+udp` | Merlin router only | SmartDNS for selected clients |
+| `127.0.0.1:1054/tcp+udp` | Debian loopback | Mihomo real-IP DNS |
 
 | Location | Mark | Rule priority | Routing table |
 | --- | --- | --- | --- |

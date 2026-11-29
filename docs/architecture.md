@@ -20,11 +20,13 @@ This repository therefore implements full TPROXY **through the combined system**
 
 1. Merlin's `BYPASS_PBR` chain marks traffic only from source devices selected in the management interface.
 2. An `ip rule` sends marked traffic to a dedicated routing table whose next hop is the Debian gateway.
-3. On Debian, nftables directs traffic to Mihomo's port `7895` or `7896` TPROXY listener according to the rule-mode and global-mode device sets.
+3. On Debian, rule-mode traffic to the validated Chinese IPv4 set is forwarded directly with SNAT. Remaining rule-mode traffic enters port `7895`; global-mode traffic enters port `7896`. Both are Mihomo TPROXY listeners.
 4. Private, multicast, and link-local destinations return early on both systems and never enter the proxy path.
 5. Return traffic from established inbound DNAT connections returns early on Merlin, preserving the original NAT and conntrack path.
 6. Merlin's `BYPASS_DNS` chain DNATs ordinary TCP and UDP port 53 queries from selected devices to Debian port `1053`. MASQUERADE ensures that DNS replies return through Merlin for reverse NAT.
 7. Because the data plane is IPv4-only, Merlin's `BYPASS_IPV6` chain rejects forwarded IPv6 from selected device MAC addresses. Direct devices retain their normal IPv6 path.
+
+Port `1053` belongs to SmartDNS. Chinese-domain queries use its CN upstream group; other queries use Mihomo's loopback port `1054`. The generated profile uses `redir-host`, returning real addresses. SmartDNS caches answers persistently. When migrating an existing Fake-IP installation, clear its old persistent cache; client-side cached answers expire independently.
 
 ## Control plane
 
@@ -38,7 +40,7 @@ This repository therefore implements full TPROXY **through the combined system**
 
 Merlin removes policy routing and restores normal direct routing through the primary table when:
 
-- credentials are missing;
+- configuration or credentials are missing;
 - the gateway health check fails;
 - device policy retrieval fails;
 - an iptables or ipset update fails;
@@ -47,3 +49,5 @@ Merlin removes policy routing and restores normal direct routing through the pri
 - policy-route installation fails.
 
 If the gateway is unreachable when a failure occurs, Merlin records the reason in the router state file and reports it after connectivity is restored.
+
+Cleanup removes DNS redirection and the IPv6 guard as well as policy routing. Recovery requires three successful health checks, normally at one-minute intervals. Health verifies services, DNS replies, TPROXY rules, listeners, and policy routing; it does not prove every external service is reachable. See [Reliability behavior](reliability.md) for tested behavior and remaining limits.

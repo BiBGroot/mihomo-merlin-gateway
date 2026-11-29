@@ -22,6 +22,8 @@ Check `/tmp/bypass-pbr.state`, then select one non-critical device in the gatewa
 ./scripts/uninstall-merlin.sh
 ```
 
-The installer and uninstaller manage only the project's JFFS files, hooks, cron entry, ipset, IPv4 mangle chain, IPv6 forwarding guard, and policy-routing table.
+The installer and uninstaller manage the project's JFFS files, hooks, cron entry, ipset, IPv4 mangle chain, DNS DNAT/MASQUERADE rules, IPv6 forwarding guard, and policy-routing table.
+
+Gateway failure returns selected devices to direct routing. Recovery waits for three successful health checks. Reconciliation normally runs once per minute. Match the package to the Debian deployment; older release archives do not automatically acquire changes from the repository's main branch.
 
 When IPv6 is enabled on Merlin, selected Rule Proxy and Global Proxy devices are blocked from forwarding IPv6 by source MAC. This prevents the IPv4-only transparent proxy policy from being bypassed. Direct devices retain IPv6 connectivity.
