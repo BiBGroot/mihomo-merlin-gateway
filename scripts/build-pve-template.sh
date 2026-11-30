@@ -41,9 +41,13 @@ chroot "$ROOTFS" env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-inst
   ca-certificates curl dnsutils gunicorn iproute2 iptables logrotate nmap nftables \
   openssh-server openssl procps python3 python3-flask python3-yaml smartdns systemd systemd-sysv
 
-curl -fL "https://github.com/MetaCubeX/mihomo/releases/download/$MIHOMO_VERSION/mihomo-linux-amd64-$MIHOMO_VERSION.gz" \
-  | gzip -d > "$ROOTFS/usr/local/bin/mihomo"
+curl -fL --connect-timeout 15 --max-time 180 \
+  "https://github.com/MetaCubeX/mihomo/releases/download/$MIHOMO_VERSION/mihomo-linux-amd64-$MIHOMO_VERSION.gz" \
+  -o "$WORK/mihomo.gz"
+gzip -t "$WORK/mihomo.gz"
+gzip -dc "$WORK/mihomo.gz" > "$ROOTFS/usr/local/bin/mihomo"
 chmod 0755 "$ROOTFS/usr/local/bin/mihomo"
+chroot "$ROOTFS" /usr/local/bin/mihomo -v
 
 install -d -m 0755 \
   "$ROOTFS/opt/mihomo-gateway/web" \
@@ -66,6 +70,9 @@ install -m 0644 "$ROOT/gateway/config/mihomo-gateway-logrotate" "$ROOTFS/etc/log
 install -D -m 0644 "$ROOT/gateway/config/mihomo-journald.conf" "$ROOTFS/etc/systemd/journald.conf.d/mihomo-gateway.conf"
 install -m 0644 "$ROOT/gateway/config/99-mihomo-gateway.conf" "$ROOTFS/etc/sysctl.d/99-mihomo-gateway.conf"
 cp "$ROOT/gateway/systemd/"* "$ROOTFS/etc/systemd/system/"
+chroot "$ROOTFS" python3 -m py_compile /opt/mihomo-gateway/gateway.py /opt/mihomo-gateway/monitor.py /opt/mihomo-gateway/discover.py
+chroot "$ROOTFS" sh -n /usr/local/sbin/mihomo-gateway-setup
+chroot "$ROOTFS" sh -n /usr/local/sbin/mihomo-gateway-update-lists
 printf '%s\n' "$VERSION" > "$ROOTFS/etc/mihomo-gateway/release-version"
 
 printf 'mihomo-gateway\n' > "$ROOTFS/etc/hostname"

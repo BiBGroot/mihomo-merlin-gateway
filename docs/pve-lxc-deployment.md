@@ -11,6 +11,8 @@ Independent Debian hosts do not need the template. Follow the native `scripts/in
 
 Release assets represent the code packaged for that release, not the current main branch. Existing archives may predate the SmartDNS/real-IP DNS implementation. Before upgrading, review the native installer and [reliability notes](reliability.md); do not assume that an older preinstalled template contains the current services. This documentation update does not rebuild release archives.
 
+The v0.3.2 build includes SmartDNS, the validated routing-list updater, list and RPS units, real-IP DNS generation, and the latest maintenance fixes. Building a template does not start its gateway services or change the reference deployment. The first-run setup downloads routing lists and starts services only inside the newly created container. The release workflow checks source scripts and Python syntax, verifies the compressed core download, and runs the packaged core's version command before archiving. A successful workflow build is not a live PVE restore test.
+
 ## Requirements
 
 - x86-64 Proxmox VE host;
