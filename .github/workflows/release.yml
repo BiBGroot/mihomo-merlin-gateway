@@ -37,10 +37,11 @@ jobs:
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME:-manual-${GITHUB_SHA::7}}"
-          ./scripts/build-pve-vm.sh "$version" \
+          sudo ./scripts/build-pve-vm.sh "$version" \
             "$PWD/dist/mihomo-merlin-gateway-debian13-pve-amd64-${version}.tar.zst" \
             "$PWD/dist/mihomo-merlin-gateway-debian13-pve-vm-amd64-${version}.qcow2"
-          ./scripts/smoke-pve-vm.sh "$PWD/dist/mihomo-merlin-gateway-debian13-pve-vm-amd64-${version}.qcow2"
+          sudo ./scripts/smoke-pve-vm.sh "$PWD/dist/mihomo-merlin-gateway-debian13-pve-vm-amd64-${version}.qcow2"
+          sudo chown -R "$USER:$USER" dist
 
       - name: Build Merlin package
         shell: bash
