@@ -52,7 +52,7 @@ For a household, home lab, or small development organization, this lowers both d
 
 ![Sanitized Mihomo gateway dashboard](docs/assets/dashboard-sanitized.png)
 
-_Sanitized dashboard from the PVE-hosted reference deployment. All node names, addresses, device identities, traffic figures, and status values shown above are documentation-only examples._
+_English dashboard rendered from the current frontend with a local documentation fixture. All node names, addresses, device identities, traffic figures, and status values are examples, including the simulated collector coverage warning. This image is not evidence of production health._
 
 ## Reference deployment
 
@@ -60,7 +60,7 @@ The original tested deployment used the following specification. It is a referen
 
 | Component | Reference specification |
 | --- | --- |
-| Router | ASUS RT-AX86U Pro, [Asuswrt-Merlin](https://www.asuswrt-merlin.net/) 3006.102.6 |
+| Router | ASUS RT-AX86U Pro, [Asuswrt-Merlin](https://www.asuswrt-merlin.net/) 3006.102.9; originally deployed on 3006.102.6 |
 | Virtualization | [Proxmox VE (PVE)](https://www.proxmox.com/en/products/proxmox-virtual-environment/overview), with the gateway running as a dedicated VM |
 | Gateway | [Debian](https://www.debian.org/) 13 PVE virtual machine |
 | Resources | 2 vCPU, 2 GB RAM, 16 GB disk |

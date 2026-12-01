@@ -4,7 +4,7 @@ Selected clients use SmartDNS on port 1053. Chinese domains resolve through the 
 
 Rule-mode devices bypass Mihomo for destinations in the validated Chinese IPv4 set. Global-mode devices retain their explicit global policy. List downloads are validated before installation; a coverage change greater than 20 percent requires operator review.
 
-Merlin removes policy routing, DNS redirection, and the IPv6 guard when gateway health fails. Recovery requires three successful checks. The regular reconciliation interval is one minute; this is automatic recovery, not uninterrupted high availability. Gateway shutdown and startup were exercised in the reference VM deployment. The latest real-IP migration and recovery gate were checked separately without another shutdown exercise.
+Merlin removes policy routing, DNS redirection, and the IPv6 guard when gateway health fails. Recovery requires three successful checks. The regular reconciliation interval is one minute; this is automatic recovery, not uninterrupted high availability. Gateway shutdown and startup were exercised in the reference VM deployment. After the reference router upgraded to 3006.102.9, a further controlled gateway reboot on 2026-12-01 verified service recovery, real-IP DNS and restoration of selected-device routing. See the [maintenance validation scope](maintenance-validation.md).
 
 Health checks cover services, DNS replies, TPROXY rules, listeners, and policy routing. They do not prove every application or external destination is reachable. WAN, router, power, and upstream failures remain outside this mechanism.
 
