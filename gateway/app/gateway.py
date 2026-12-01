@@ -688,8 +688,13 @@ def monitor_state():
             dns = []
         finally:
             db.close()
-    running = subprocess.run(["systemctl", "is-active", "--quiet", "mihomo-monitor.service"]).returncode == 0
-    return jsonify(samples=samples, dns=dns, running=running)
+    result = subprocess.run(
+        ["systemctl", "show", "mihomo-monitor.service", "--property=ActiveState,Result,ExecMainStatus"],
+        capture_output=True, text=True, check=True, timeout=5,
+    )
+    task = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
+    running = task["ActiveState"] in ("activating", "active", "deactivating")
+    return jsonify(samples=samples, dns=dns, running=running, task=task)
 
 
 @app.post("/api/monitor/run")
