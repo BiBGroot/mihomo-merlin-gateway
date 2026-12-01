@@ -50,7 +50,7 @@ for file in /tmp/gateway-debs/*.deb; do
   if [ -n "$installed" ] && dpkg --compare-versions "$installed" ge "$version"; then
     continue
   fi
-  ln -s "$file" "/tmp/gateway-install/$(basename "$file")"
+  cp "$file" "/tmp/gateway-install/$package.deb"
 done
 DEBIAN_FRONTEND=noninteractive apt-get -y --no-download --no-install-recommends \
   -o Dpkg::Options::=--force-confnew install /tmp/gateway-install/*.deb
