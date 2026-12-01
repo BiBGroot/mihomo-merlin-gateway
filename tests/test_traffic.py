@@ -5,6 +5,8 @@ import os
 import struct
 import tempfile
 import unittest
+import io
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location('traffic', pathlib.Path(__file__).parents[1] / 'gateway/app/traffic.py')
 traffic = importlib.util.module_from_spec(spec)
@@ -23,6 +25,23 @@ def packet(src, dst, sport, dport, length=100):
 
 
 class TrafficTests(unittest.TestCase):
+    def test_cold_start_with_null_connections(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            traffic.DB = str(root / 'traffic.db')
+            os.environ['LAN_CIDR'] = '192.168.77.0/24'
+            (root / 'settings.json').write_text('{"devices":{"rule":[],"global":[]},"controller_secret":"fixture"}')
+            (root / 'clients.json').write_text('[]')
+            cn = root / 'cn_ipv4.txt'
+            cn.write_text('1.1.1.0/24\n')
+            collector = traffic.Collector()
+            try:
+                with patch.object(traffic, 'ROOT', root), patch.object(traffic, 'Path', return_value=cn), patch.object(traffic.urllib.request, 'urlopen', return_value=io.StringIO('{"connections":null}')):
+                    collector.refresh()
+                self.assertEqual(collector.exact, {})
+            finally:
+                collector.db.close()
+
     def test_packet_parser(self):
         self.assertIsNone(traffic.packet_tuple(b''))
         self.assertEqual(traffic.packet_tuple(packet('192.0.2.1', '8.8.8.8', 1234, 443)), ('tcp', '192.0.2.1', 1234, '8.8.8.8', 443, 100))

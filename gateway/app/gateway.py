@@ -388,7 +388,7 @@ def data_plane_status(counters=None):
         state["last_proxy_activity"] = int(time.time())
     state["bytes"] = total
     try:
-        connections = api("/connections").get("connections", [])
+        connections = api("/connections").get("connections") or []
         proxied = [x for x in connections if any(y not in ("DIRECT", "REJECT") for y in x.get("chains", []))]
         state["active_proxy_connections"] = len(proxied)
         summary = {"direct": 0, "proxy": 0, "reject": 0, "udp_443": 0, "encrypted_dns": 0, "match_proxy": 0}
@@ -618,7 +618,7 @@ def device_traffic():
                            "direct": {"upload": 0, "download": 0, "connections": 0},
                            "proxy": {"upload": 0, "download": 0, "connections": 0},
                            "unknown": {"upload": 0, "download": 0, "connections": 0}}
-    for connection in snapshot.get("connections", []):
+    for connection in snapshot.get("connections") or []:
         ip = connection.get("metadata", {}).get("sourceIP")
         if ip not in devices:
             continue

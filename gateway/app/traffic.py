@@ -79,7 +79,7 @@ class Collector:
             self.cn_stamp = stamp
         req = urllib.request.Request('http://127.0.0.1:9090/connections', headers={'Authorization': 'Bearer ' + settings['controller_secret']})
         with urllib.request.urlopen(req, timeout=2) as response:
-            connections = json.load(response).get('connections', [])
+            connections = json.load(response).get('connections') or []
         now = time.monotonic()
         self.exact = {key: value for key, value in self.exact.items() if now - value[1] < 120}
         self.logged = {key: value for key, value in self.logged.items() if now - value[1] < 120}
