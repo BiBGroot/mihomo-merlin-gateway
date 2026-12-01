@@ -24,4 +24,4 @@ timeout 300 qemu-system-x86_64 -accel tcg -m 1536 -smp 2 -nographic -no-reboot \
   -drive "file=$WORK/seed.img,format=raw,if=virtio,readonly=on" > "$WORK/boot.log" 2>&1 || result=$?
 cat "$WORK/boot.log"
 [ "$result" -eq 0 ] || { echo "VM boot failed or timed out: $result" >&2; exit 1; }
-LIBGUESTFS_BACKEND=direct virt-cat --format qcow2 -a "$WORK/overlay.qcow2" /root/vm-smoke-ok | grep -qx 'GATEWAY_VM_SMOKE_OK'
+LIBGUESTFS_BACKEND=direct virt-cat --format=qcow2 -a "$WORK/overlay.qcow2" /root/vm-smoke-ok | grep -qx 'GATEWAY_VM_SMOKE_OK'

@@ -42,7 +42,7 @@ chroot "$ROOTFS" env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-inst
   openssh-server openssl procps python3 python3-flask python3-yaml smartdns tcpdump systemd systemd-sysv
 
 curl -fL --connect-timeout 15 --max-time 180 \
-  "https://github.com/MetaCubeX/mihomo/releases/download/$MIHOMO_VERSION/mihomo-linux-amd64-$MIHOMO_VERSION.gz" \
+  "https://github.com/MetaCubeX/mihomo/releases/download/$MIHOMO_VERSION/mihomo-linux-amd64-v1-$MIHOMO_VERSION.gz" \
   -o "$WORK/mihomo.gz"
 gzip -t "$WORK/mihomo.gz"
 gzip -dc "$WORK/mihomo.gz" > "$ROOTFS/usr/local/bin/mihomo"

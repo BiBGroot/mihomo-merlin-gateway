@@ -2,7 +2,7 @@
 
 Use the VM image when you want a separate Debian kernel instead of a privileged LXC sharing the PVE host kernel. The release provides `mihomo-merlin-gateway-debian13-pve-vm-amd64-v0.3.4.qcow2`, a complete bootable Debian 13 disk with Cloud-Init and the gateway software preinstalled. It is built from the [official Debian genericcloud image](https://cloud.debian.org/images/cloud/trixie/latest/) with [virt-customize](https://libguestfs.org/virt-customize.1.html), not copied from the private reference VM.
 
-The VM and LXC assets use identical application files from the same release. Both include all-line probe completion tracking and sortable monitoring tables. The VM release workflow checks application hashes and boots an isolated copy with QEMU before publishing. This smoke check proves boot and preinstalled software availability; it does not exercise your PVE bridge, router, proxy credentials, or WAN.
+The VM and LXC assets use identical application files from the same release and an AMD64 v1 Mihomo binary, so a default virtual CPU does not need AVX2/AMD64 v3 support. Both include all-line probe completion tracking and sortable monitoring tables. The VM release workflow checks application hashes and boots an isolated copy with QEMU before publishing. This smoke check proves boot and preinstalled software availability; it does not exercise your PVE bridge, router, proxy credentials, or WAN.
 
 ## Import the disk
 
