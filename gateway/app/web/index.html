@@ -9,6 +9,46 @@
 @media(max-width:600px){.shell{width:calc(100% - 24px)}.page{padding-top:32px}.overview{grid-template-columns:1fr 1fr;gap:24px}.form-grid{grid-template-columns:1fr}.field.wide{grid-column:auto}.inline-add{grid-template-columns:1fr}.device{grid-template-columns:1fr;gap:12px}table{min-width:760px}.row-actions{opacity:1}.quality-window{max-height:440px}}
 @media(max-width:600px){#observability .telemetry{padding:20px;gap:24px 16px}#observability .subsection-head{align-items:flex-start;flex-direction:column;padding:18px 18px 10px}#observability .subsection-head span{max-width:none;text-align:left}#observability .subsection-head+.table-wrap{padding:8px}}
 .savebar{position:static;pointer-events:auto}
+</style>
+<style id="operations-theme">
+:root{--ink:#202c3b;--muted:#566678;--line:#d7dde5;--soft:#f1f4f8;--blue:#2463c7;--red:#ab301e;--green:#14764a;color-scheme:light}
+html{scroll-behavior:auto}body{background:#eef1f5;font-family:"Segoe UI","Microsoft YaHei",Arial,sans-serif;font-size:14px;line-height:1.5}
+.top{position:fixed;inset:0 auto 0 0;width:192px;background:#172331;border:0;backdrop-filter:none;z-index:10;color:#eef3fa}
+.top>.shell{width:100%;height:100%;padding:24px 16px;display:flex;flex-direction:column;align-items:stretch;gap:24px;flex-wrap:nowrap}
+.brand{font-size:18px;line-height:1.4;margin:0;padding:0 8px;font-weight:650}
+.nav{display:flex;flex-direction:column;gap:4px;overflow:visible;order:0;width:auto}
+.nav a{padding:12px;color:#b9c6d6;border-radius:4px;font-size:14px;min-height:44px}
+.nav a:hover,.nav a:focus-visible{background:#26364a;color:#fff}
+.nav a[aria-current="page"]{background:#2463c7;color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:5px}
+.lang{margin-top:auto;gap:8px}.lang button{color:#c6d0dd;border-radius:4px;cursor:pointer;min-width:48px;min-height:40px}
+.lang button[aria-pressed=true]{background:#314359;color:#fff}
+.shell.page{width:auto;max-width:1600px;margin:0 0 0 192px;padding:24px 32px 40px}
+.overview{grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin:0 0 24px;background:#fff;border:1px solid var(--line);border-radius:4px}
+.metric{padding:16px;min-width:0}.metric+.metric{border-left:1px solid var(--line)}.metric span{font-size:12px;margin-bottom:4px}.metric strong{font-size:14px;line-height:1.5}
+section{margin-top:24px;scroll-margin-top:24px;background:#fff;border:1px solid var(--line);border-radius:4px;padding:24px;min-width:0}
+section[hidden]{display:none!important}.section-head{margin-bottom:20px;gap:16px}h2{font-size:20px;font-weight:650;line-height:1.4}
+.button,.control,.switcher span{border-radius:4px}.button{height:36px;min-height:36px;padding:0 12px;font-size:13px;border-color:#bac6d4}
+.button.primary{background:var(--blue);border-color:var(--blue)}.button.primary:hover{background:#174b9d}.control{height:36px;border-color:#bac6d4;font-size:14px}
+.form-grid{gap:16px;margin-bottom:24px}.field{gap:4px}.field label{font-size:13px}.switcher span{height:36px;min-width:80px}.switcher input:checked+span{background:#e8f0ff;border-color:#2463c7;color:#174b9d}
+.switcher input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}.auto-member{font-size:13px;padding-bottom:8px}
+th,td{padding:12px 16px}thead{background:#f1f4f8}th{font-size:12px;letter-spacing:0;text-transform:none;color:#46586d;font-weight:600}td{font-size:14px}tbody tr:hover{background:#f7f9fc}
+tbody th{font-size:14px;text-transform:none;letter-spacing:0;color:var(--ink);font-weight:600}.table-wrap{border:1px solid var(--line);border-radius:4px}
+td input[type=text],td input[type=url],td input[type=number],td select{height:36px;border:1px solid #cbd4df;background:#fff;border-radius:4px}
+.row-actions{opacity:1}.text-button{border-radius:4px;font-size:13px}.device-list{gap:0 24px}.device{padding:12px 0;grid-template-columns:minmax(0,1fr) 144px}.device strong{font-size:14px}
+#observability .telemetry{background:#f7f9fc;border:1px solid var(--line);border-radius:4px;padding:20px;gap:20px 24px;margin-bottom:24px}
+#observability .telemetry b{font-size:18px}#observability .subsection-head{background:transparent;border:0;border-radius:0;padding:0;margin:24px 0 12px}
+#observability .subsection-head+.table-wrap{border:1px solid var(--line);border-radius:4px;padding:0}
+#deviceTraffic{border:0;border-top:1px solid var(--line);border-radius:0;padding-top:24px!important}
+#deviceTraffic h2{font-size:16px;margin-bottom:12px}#trafficScope{font-size:13px;max-width:90ch;margin:0 0 16px}#refreshTraffic{font:500 13px "Segoe UI",sans-serif;border:1px solid #bac6d4;background:#fff;border-radius:4px;padding:8px 12px;cursor:pointer}
+#deviceTraffic [role=region]{border:1px solid var(--line);border-radius:4px}#deviceTraffic thead{background:#f1f4f8!important}
+.savebar{position:sticky;bottom:0;background:#fff;border:1px solid var(--line);border-radius:4px;padding:12px 16px;margin-top:24px;justify-content:flex-end;z-index:5}.savebar[hidden]{display:none!important}.toast{background:transparent;font-size:13px}
+dialog{border-radius:8px;border:1px solid var(--line);padding:24px;box-shadow:0 16px 48px #17233133}dialog::backdrop{background:#17233180}
+button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid #2463c7;outline-offset:3px}::selection{background:#dbe8ff;color:#172331}
+@media(min-width:1800px){.shell.page{margin-inline:auto;padding-left:224px;max-width:1800px}}
+@media(max-width:1100px){.overview{grid-template-columns:repeat(3,minmax(0,1fr))}.metric:nth-child(4){border-left:0}.metric:nth-child(n+4){border-top:1px solid var(--line)}.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.device-list{grid-template-columns:1fr}.shell.page{padding:20px}}
+@media(max-width:760px){.top{position:sticky;inset:auto;width:100%}.top>.shell{padding:12px 16px;gap:12px;display:grid;grid-template-columns:1fr auto}.brand{padding:0;font-size:16px}.nav{grid-column:1/-1;grid-row:2;flex-direction:row;overflow-x:auto}.nav a{padding:8px 12px;min-height:40px}.lang{margin:0}.lang button{min-height:36px}.shell.page{margin:0;padding:16px;width:100%}.overview{margin-bottom:16px}.metric{padding:12px}.metric strong{font-size:13px}section{padding:16px;margin-top:16px}.form-grid{grid-template-columns:1fr}.field.wide{grid-column:auto}.telemetry{grid-template-columns:repeat(2,minmax(0,1fr))}.device{grid-template-columns:minmax(0,1fr) 120px;gap:12px}.table-wrap table,#deviceTraffic table{min-width:680px}.row-actions{opacity:1}.savebar{bottom:0}.section-head{gap:12px}h2{font-size:18px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+@media(max-width:760px){.top{top:0}.top>.shell{height:auto;grid-template-columns:minmax(0,1fr) auto}.nav{min-width:0}.nav a{flex-shrink:0}section{scroll-margin-top:136px}}
 </style></head><body>
 <header class="top"><div class="shell"><div class="brand">Mihomo Gateway</div><nav class="nav"><a href="#routing" data-i="routing">分流</a><a href="#quality" data-i="quality">质量</a><a href="#sources" data-i="sources">来源</a><a href="#devices" data-i="devices">设备</a><a href="#observability" data-i="observability">观测</a><a href="#audit" data-i="audit">审计</a></nav><div class="lang"><button type="button" data-lang="zh">中文</button><button type="button" data-lang="en">EN</button></div></div></header>
 <main class="shell page"><div class="overview"><div class="metric"><span data-i="core">核心</span><strong id="core">—</strong></div><div class="metric"><span data-i="outlet">当前出口</span><strong id="current">—</strong></div><div class="metric"><span>Auto</span><strong id="autoCurrent">—</strong></div><div class="metric"><span data-i="router">路由器</span><strong id="routerLink">—</strong></div><div class="metric"><span data-i="activity">最近活动</span><strong id="lastActivity">—</strong></div><div class="metric"><span data-i="traffic">代理流量</span><strong id="traffic">—</strong></div></div>
@@ -53,7 +93,7 @@ document.querySelectorAll('[data-lang]').forEach(button=>button.addEventListener
 </div>
 </section>
 <script>
-document.getElementById('observability').append(document.getElementById('deviceTraffic'));
+document.querySelector('#observability .telemetry').after(document.getElementById('deviceTraffic'));
 document.getElementById('deviceTraffic').style.margin='32px 0';
 document.getElementById('deviceTraffic').style.padding='0';
 document.getElementById('refreshTraffic').className='btn';
@@ -77,4 +117,23 @@ async function refreshDeviceTraffic(){
 document.getElementById('refreshTraffic').addEventListener('click',refreshDeviceTraffic);
 document.querySelectorAll('[data-lang]').forEach(button=>button.addEventListener('click',()=>queueMicrotask(refreshDeviceTraffic)));
 refreshDeviceTraffic();
+
+// Navigation changes presentation only; hidden configuration fields remain mounted.
+const opsNav=document.querySelector('.nav');
+opsNav.setAttribute('aria-label',lang==='zh'?'主导航':'Primary navigation');
+document.querySelector('.lang').addEventListener('click',()=>{if(model)sync()},true);
+const sourceSections=[document.getElementById('sources'),document.getElementById('subscriptionsBody').closest('section'),document.getElementById('rulesetsBody').closest('section')];
+const workspaces={routing:[document.getElementById('routing')],quality:[document.getElementById('quality')],sources:sourceSections,devices:[document.getElementById('devices')],observability:[document.getElementById('observability')],audit:[document.getElementById('audit')]};
+const navOrder=['observability','devices','routing','quality','sources','audit'];
+navOrder.forEach(id=>opsNav.append(opsNav.querySelector(`[href="#${id}"]`)));
+function showWorkspace(){
+ const requested=location.hash.slice(1),active=Object.hasOwn(workspaces,requested)?requested:'observability';
+ for(const [id,sections] of Object.entries(workspaces))sections.forEach(section=>{section.hidden=id!==active});
+ opsNav.querySelectorAll('a').forEach(link=>{if(link.hash===`#${active}`)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')});
+ document.querySelector('.savebar').hidden=['observability','audit'].includes(active);
+ document.title=`${t(active)} · Mihomo Gateway`;
+}
+window.addEventListener('hashchange',showWorkspace);
+document.querySelectorAll('[data-lang]').forEach(button=>button.addEventListener('click',()=>queueMicrotask(showWorkspace)));
+showWorkspace();
 </script></body></html>
