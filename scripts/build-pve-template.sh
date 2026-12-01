@@ -77,6 +77,14 @@ chroot "$ROOTFS" sh -n /usr/local/sbin/mihomo-gateway-setup
 chroot "$ROOTFS" sh -n /usr/local/sbin/mihomo-gateway-update-lists
 printf '%s\n' "$VERSION" > "$ROOTFS/etc/mihomo-gateway/release-version"
 
+# The paired VM is customized offline using packages resolved in this chroot.
+if [ -n "${PACKAGE_BUNDLE:-}" ]; then
+  chroot "$ROOTFS" dpkg-query -W -f="\${binary:Package}\n" > "$ROOTFS/tmp/gateway-packages"
+  chroot "$ROOTFS" sh -c 'xargs apt-get -y --download-only --reinstall install qemu-guest-agent < /tmp/gateway-packages'
+  mkdir -p "$(dirname "$PACKAGE_BUNDLE")"
+  tar --exclude=lock --exclude=partial -cf "$PACKAGE_BUNDLE" -C "$ROOTFS/var/cache/apt/archives" .
+fi
+
 printf 'mihomo-gateway\n' > "$ROOTFS/etc/hostname"
 : > "$ROOTFS/etc/machine-id"
 rm -f "$ROOTFS/var/lib/dbus/machine-id" "$ROOTFS/etc/ssh/ssh_host_"*

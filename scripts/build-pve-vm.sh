@@ -1,20 +1,15 @@
 #!/bin/sh
 set -eu
 
-VERSION=${1:?usage: build-pve-vm.sh VERSION LXC_TEMPLATE OUTPUT_QCOW2}
+VERSION=${1:?usage: build-pve-vm.sh VERSION LXC_TEMPLATE PACKAGE_BUNDLE OUTPUT_QCOW2}
 TEMPLATE=${2:?set LXC_TEMPLATE}
-OUTPUT=${3:?set OUTPUT_QCOW2}
+PACKAGES=${3:?set PACKAGE_BUNDLE}
+OUTPUT=${4:?set OUTPUT_QCOW2}
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT HUP INT TERM
 BASE_URL=https://cloud.debian.org/images/cloud/trixie/latest
 BASE=debian-13-genericcloud-amd64.qcow2
-MIRROR_IP=$(getent ahostsv4 deb.debian.org | awk 'NR == 1 { print $1 }')
-SECURITY_IP=$(getent ahostsv4 security.debian.org | awk 'NR == 1 { print $1 }')
-if [ -z "$MIRROR_IP" ] || [ -z "$SECURITY_IP" ]; then
-  echo 'Cannot resolve Debian mirrors on build host' >&2
-  exit 1
-fi
 
 curl -fL --connect-timeout 15 --max-time 300 "$BASE_URL/$BASE" -o "$WORK/$BASE"
 curl -fL --connect-timeout 15 --max-time 60 "$BASE_URL/SHA512SUMS" -o "$WORK/SHA512SUMS"
@@ -56,19 +51,18 @@ apt-get clean
 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
 cloud-init clean --logs --machine-id
 rm -f /etc/ssh/ssh_host_*
-sed -i '/# mihomo-image-build$/d' /etc/hosts
+rm -rf /tmp/gateway-debs
 EOF
 
 export LIBGUESTFS_BACKEND=direct
 qemu-img resize "$WORK/$BASE" 16G
-virt-customize --format qcow2 -a "$WORK/$BASE" --memsize 2048 --smp 2 \
+virt-customize --format qcow2 -a "$WORK/$BASE" --memsize 2048 --smp 2 --no-network \
   --hostname mihomo-gateway \
-  --append-line "/etc/hosts:$MIRROR_IP deb.debian.org # mihomo-image-build" \
-  --append-line "/etc/hosts:$SECURITY_IP security.debian.org # mihomo-image-build" \
   --write '/usr/sbin/policy-rc.d:#!/bin/sh
 exit 101
 ' --chmod 0755:/usr/sbin/policy-rc.d \
-  --install ca-certificates,curl,dnsutils,gunicorn,iproute2,iptables,logrotate,nmap,nftables,openssh-server,openssl,procps,python3,python3-flask,python3-yaml,smartdns,tcpdump,qemu-guest-agent \
+  --mkdir /tmp/gateway-debs --tar-in "$PACKAGES:/tmp/gateway-debs" \
+  --run-command 'DEBIAN_FRONTEND=noninteractive apt-get -y --no-download -o Dpkg::Options::=--force-confnew install /tmp/gateway-debs/*.deb' \
   --tar-in "$WORK/payload.tar:/" --run "$WORK/prepare.sh" --no-logfile
 
 mkdir -p "$(dirname "$OUTPUT")"
