@@ -38,4 +38,43 @@ function localizeObservability(){document.querySelectorAll('[data-zh][data-en]')
 function renderObservabilityDetails(){if(!model)return;const counters=model.counters||{},plane=model.data_plane||{},connections=plane.connections||{},clients=Object.fromEntries((model.clients||[]).map(item=>[item.ip,item.name]));$('observabilityUpdated').textContent=`${lang==='zh'?'更新':'Updated'} ${new Date().toLocaleTimeString(lang==='zh'?'zh-CN':'en-US')}`;$('activeConnections').textContent=plane.active_proxy_connections||0;$('connectionSplit').textContent=`${connections.direct||0} / ${connections.proxy||0}`;$('connectionReject').textContent=`${lang==='zh'?'拒绝':'Rejected'} ${connections.reject||0}`;$('dnsPackets').textContent=(counters.dns_tcp?.packets||0)+(counters.dns_udp?.packets||0);$('dnsBreakdown').textContent=`TCP ${counters.dns_tcp?.packets||0} · UDP ${counters.dns_udp?.packets||0}`;$('cnDirect').textContent=bytes(counters.cn_direct?.bytes||0);$('matchProxy').textContent=connections.match_proxy||0;$('encryptedDns').textContent=connections.encrypted_dns||0;$('udp443').textContent=connections.udp_443||0;$('observabilityActivity').textContent=time(plane.last_proxy_activity);$('dataPlane').innerHTML=Object.entries(counters.devices||{}).map(([ip,row])=>`<tr><td><strong>${esc(clients[ip]||ip)}</strong><br><span class="muted">${esc(ip)}</span></td><td>${t(row.mode==='rule'?'rule':'global')}</td><td class="mono">${row.tcp.packets}</td><td class="mono">${bytes(row.tcp.bytes)}</td><td class="mono">${row.udp.packets}</td><td class="mono">${bytes(row.udp.bytes)}</td><td class="mono"><strong>${bytes((row.tcp.bytes||0)+(row.udp.bytes||0))}</strong></td></tr>`).join('')||empty(7);$('dnsQuality').innerHTML=(monitor.dns||[]).map(row=>`<tr><td>${esc(row.profile)}</td><td>${esc(row.domain)}</td><td><span class="dot ${row.ok?'ok':'warn'}"></span>${t(row.ok?'healthy':'failed')}</td><td class="detail-cell mono"><strong>${row.ok?`${row.delay} ms`:esc(row.error||t('failed'))}</strong>${row.ok?'':`<small>${lang==='zh'?'检测未取得有效应答':'No valid response received'}</small>`}</td><td class="detail-cell mono"><strong>${row.average_delay??'—'}${row.average_delay!=null?' ms':''}</strong><small>${row.min_delay==null?'—':`${row.min_delay}–${row.max_delay} ms`}</small></td><td class="detail-cell mono"><strong>${row.success_count??0} / ${row.failure_count??0}</strong><small>${row.sample_count??0} ${lang==='zh'?'个样本':'samples'}</small></td><td class="mono">${row.availability??'—'}${row.availability!=null?'%':''}</td><td class="mono">${time(row.ts)}</td></tr>`).join('')||empty(8);localizeObservability()}
 async function refreshObservability(){try{const [state,health]=await Promise.all([req('/api/state'),req('/api/monitor')]);model=state;monitor=health;renderObservabilityDetails()}catch(error){console.warn('Observability refresh failed',error)}}
 document.querySelectorAll('[data-lang]').forEach(button=>button.addEventListener('click',()=>queueMicrotask(renderObservabilityDetails)));setInterval(refreshObservability,60000);setTimeout(refreshObservability,1000);
+</script>
+<section id="deviceTraffic" style="max-width:1120px;margin:48px auto;padding:24px">
+<h2 id="trafficHeading">Device traffic</h2>
+<p id="trafficScope" class="muted"></p>
+<button type="button" id="refreshTraffic">Refresh</button>
+<p id="trafficError" role="status"></p>
+<div tabindex="0" role="region" aria-labelledby="trafficHeading" style="overflow:auto;max-height:440px">
+<table style="width:100%;white-space:nowrap"><thead style="position:sticky;top:0;background:#fff"><tr id="trafficColumns"></tr></thead><tbody id="trafficRows"></tbody></table>
+</div>
+<h2 id="timelineHeading" style="margin-top:40px">Event timeline</h2>
+<div tabindex="0" role="region" aria-labelledby="timelineHeading" style="overflow:auto;max-height:360px">
+<table style="width:100%"><thead><tr id="timelineColumns"></tr></thead><tbody id="timelineRows"></tbody></table>
+</div>
+</section>
+<script>
+document.getElementById('observability').append(document.getElementById('deviceTraffic'));
+document.getElementById('deviceTraffic').style.margin='32px 0';
+document.getElementById('deviceTraffic').style.padding='0';
+document.getElementById('refreshTraffic').className='btn';
+async function refreshDeviceTraffic(){
+ const zh=lang==='zh',button=document.getElementById('refreshTraffic');
+ const labels=zh?['设备','直连上传 / 下载','代理上传 / 下载','活动连接']:['Device','Direct upload / download','Proxy upload / download','Active connections'];
+ document.getElementById('trafficHeading').textContent=zh?'设备流量':'Device traffic';
+ document.getElementById('timelineHeading').textContent=zh?'异常与变更时间线':'Incident and change timeline';
+ document.getElementById('trafficScope').textContent=zh?'仅统计核心中仍活动的连接；连接关闭后数值会减少。大陆快速直连和未经过178的流量不包含在内，暂无累计统计。':'Active core connections only; values decrease when connections close. CN fast-path and traffic outside the gateway are not included. Cumulative totals are not available.';
+ button.textContent=zh?'刷新':'Refresh';button.disabled=true;
+ try{
+  const data=await req('/api/device-traffic');
+  document.getElementById('trafficColumns').innerHTML=labels.map(x=>`<th scope="col">${esc(x)}</th>`).join('');
+  document.getElementById('trafficRows').innerHTML=data.devices.map(x=>`<tr><th scope="row" style="text-align:left">${esc(x.name)}<br><span class="muted">${esc(x.ip)}</span></th><td>${bytes(x.direct.upload)} / ${bytes(x.direct.download)}</td><td>${bytes(x.proxy.upload)} / ${bytes(x.proxy.download)}</td><td>${x.direct.connections+x.proxy.connections+x.unknown.connections}</td></tr>`).join('')||empty(4);
+  document.getElementById('timelineColumns').innerHTML=(zh?['时间','事件','详情']:['Time','Event','Detail']).map(x=>`<th scope="col">${esc(x)}</th>`).join('');
+  document.getElementById('timelineRows').innerHTML=data.events.map(x=>`<tr><td style="white-space:nowrap">${time(x.ts)}</td><td>${esc(x.kind)}</td><td style="overflow-wrap:anywhere">${esc(x.detail)}</td></tr>`).join('')||empty(3);
+  document.getElementById('trafficError').textContent='';
+ }catch(error){document.getElementById('trafficError').textContent=error.message}
+ finally{button.disabled=false}
+}
+document.getElementById('refreshTraffic').addEventListener('click',refreshDeviceTraffic);
+document.querySelectorAll('[data-lang]').forEach(button=>button.addEventListener('click',()=>queueMicrotask(refreshDeviceTraffic)));
+refreshDeviceTraffic();
 </script></body></html>

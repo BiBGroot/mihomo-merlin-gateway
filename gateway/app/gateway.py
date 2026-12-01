@@ -606,6 +606,44 @@ def state():
     )
 
 
+@app.get("/api/device-traffic")
+def device_traffic():
+    # This is a live connection snapshot, not a cumulative billing counter.
+    snapshot = api("/connections")
+    devices = {}
+    for client in load_clients():
+        ip = client.get("ip")
+        if ip:
+            devices[ip] = {"ip": ip, "name": client.get("name") or ip,
+                           "direct": {"upload": 0, "download": 0, "connections": 0},
+                           "proxy": {"upload": 0, "download": 0, "connections": 0},
+                           "unknown": {"upload": 0, "download": 0, "connections": 0}}
+    for connection in snapshot.get("connections", []):
+        ip = connection.get("metadata", {}).get("sourceIP")
+        if ip not in devices:
+            continue
+        chains = connection.get("chains") or []
+        if "REJECT" in chains:
+            continue
+        kind = "direct" if chains and all(x == "DIRECT" for x in chains) else "proxy" if chains else "unknown"
+        row = devices[ip][kind]
+        row["upload"] += int(connection.get("upload", 0))
+        row["download"] += int(connection.get("download", 0))
+        row["connections"] += 1
+    events = [{"ts": x["ts"], "kind": "fail_open", "detail": x.get("reason", "")} for x in fail_open_events(50)]
+    events += [{"ts": x["ts"], "kind": x.get("action", "audit"), "detail": x.get("detail", "")} for x in recent_audit(50)]
+    db = sqlite3.connect(MONITOR_DB, timeout=2) if os.path.exists(MONITOR_DB) else None
+    try:
+        if db:
+            for profile, domain, ts, error in db.execute("SELECT profile, domain, ts, error FROM dns_samples WHERE ok=0 ORDER BY ts DESC LIMIT 30"):
+                events.append({"ts": ts, "kind": "dns_failure", "detail": f"{profile}: {domain}: {error}"})
+    finally:
+        if db:
+            db.close()
+    events.sort(key=lambda row: row["ts"], reverse=True)
+    return jsonify(ts=int(time.time()), scope="active_connections", devices=list(devices.values()), events=events[:50])
+
+
 @app.get("/api/monitor")
 def monitor_state():
     samples = monitor_rows()

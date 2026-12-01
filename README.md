@@ -124,6 +124,7 @@ The Web UI provides:
 - Observation of active encrypted-DNS, UDP-443, and default `MATCH` proxy connections.
 - Audit records that omit passwords, UUIDs, and subscription tokens.
 - Fail-open event history reported by Merlin.
+- Per-device active-connection DIRECT/proxy byte snapshots and a merged incident/change timeline. See [measurement scope](docs/observability.md); these are not cumulative totals and exclude fast-path bypass traffic.
 
 LAN inventory combines:
 
