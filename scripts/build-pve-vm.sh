@@ -52,8 +52,9 @@ for file in /tmp/gateway-debs/*.deb; do
   fi
   cp "$file" "/tmp/gateway-install/$package.deb"
 done
-DEBIAN_FRONTEND=noninteractive apt-get -y --no-download --no-install-recommends \
-  -o Dpkg::Options::=--force-confnew install /tmp/gateway-install/*.deb
+export DEBIAN_FRONTEND=noninteractive
+dpkg --force-confnew --unpack /tmp/gateway-install/*.deb
+dpkg --force-confnew --configure -a
 EOF
 
 cat > "$WORK/prepare.sh" <<'EOF'
