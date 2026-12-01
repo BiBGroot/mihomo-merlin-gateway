@@ -11,7 +11,10 @@ BASE_URL=https://cloud.debian.org/images/cloud/trixie/latest
 BASE=debian-13-genericcloud-amd64.qcow2
 MIRROR_IP=$(getent ahostsv4 deb.debian.org | awk 'NR == 1 { print $1 }')
 SECURITY_IP=$(getent ahostsv4 security.debian.org | awk 'NR == 1 { print $1 }')
-[ -n "$MIRROR_IP" ] && [ -n "$SECURITY_IP" ] || { echo 'Cannot resolve Debian mirrors on build host' >&2; exit 1; }
+if [ -z "$MIRROR_IP" ] || [ -z "$SECURITY_IP" ]; then
+  echo 'Cannot resolve Debian mirrors on build host' >&2
+  exit 1
+fi
 
 curl -fL --connect-timeout 15 --max-time 300 "$BASE_URL/$BASE" -o "$WORK/$BASE"
 curl -fL --connect-timeout 15 --max-time 60 "$BASE_URL/SHA512SUMS" -o "$WORK/SHA512SUMS"
