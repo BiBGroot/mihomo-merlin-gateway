@@ -9,6 +9,18 @@ MONITOR_DB=
 [ ! -f /var/lib/mihomo-gateway/monitor.db ] || MONITOR_DB=/var/lib/mihomo-gateway/monitor.db
 
 install -d -m 700 "$BACKUP_DIR"
+TRAFFIC_SNAPSHOT=
+if [ -f /var/lib/mihomo-gateway/traffic.db ]; then
+  TRAFFIC_SNAPSHOT="$BACKUP_DIR/.traffic-$STAMP.sqlite"
+  python3 - "$TRAFFIC_SNAPSHOT" <<'PY'
+import sqlite3
+import sys
+with sqlite3.connect('/var/lib/mihomo-gateway/traffic.db') as source:
+    with sqlite3.connect(sys.argv[1]) as destination:
+        source.backup(destination)
+PY
+fi
+trap '[ -z "$TRAFFIC_SNAPSHOT" ] || rm -f "$TRAFFIC_SNAPSHOT"' EXIT HUP INT TERM
 tar -czf "$TMP" \
   /etc/mihomo-gateway/settings.json \
   /etc/mihomo-gateway/config.yaml \
@@ -19,10 +31,13 @@ tar -czf "$TMP" \
   /opt/mihomo-gateway/gateway.py \
   /opt/mihomo-gateway/monitor.py \
   /opt/mihomo-gateway/discover.py \
+  /opt/mihomo-gateway/traffic.py \
   /opt/mihomo-gateway/web \
   ${MONITOR_DB:+"$MONITOR_DB"} \
+  ${TRAFFIC_SNAPSHOT:+"$TRAFFIC_SNAPSHOT"} \
   /usr/local/sbin/mihomo-gateway-firewall \
   /etc/systemd/system/mihomo.service \
+  /etc/systemd/system/mihomo-traffic.service \
   /etc/systemd/system/mihomo-gateway-firewall.service \
   /etc/systemd/system/mihomo-gateway-web.service \
   /etc/systemd/system/mihomo-monitor.service \

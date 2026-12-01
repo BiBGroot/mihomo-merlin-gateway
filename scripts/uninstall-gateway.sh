@@ -4,6 +4,7 @@ set -eu
 [ "$(id -u)" -eq 0 ] || { echo "run as root" >&2; exit 1; }
 
 systemctl disable --now \
+  mihomo-traffic.service \
   smartdns.service mihomo-gateway-lists.timer mihomo-gateway-rps.service \
   mihomo-gateway-backup.timer \
   mihomo-discovery.timer \
@@ -16,6 +17,7 @@ while ip rule del fwmark 0x1 table 100 2>/dev/null; do :; done
 ip route flush table 100 2>/dev/null || true
 
 rm -f \
+  /etc/systemd/system/mihomo-traffic.service \
   /etc/systemd/system/mihomo-gateway-lists.service \
   /etc/systemd/system/mihomo-gateway-lists.timer \
   /etc/systemd/system/mihomo-gateway-rps.service \

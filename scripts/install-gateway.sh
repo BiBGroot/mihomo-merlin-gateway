@@ -13,12 +13,13 @@ command -v mihomo >/dev/null 2>&1 || { echo "install mihomo at /usr/local/bin/mi
 
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 apt-get update
-apt-get install -y curl dnsutils gunicorn nmap nftables openssl python3-flask python3-yaml smartdns
+apt-get install -y curl dnsutils gunicorn nmap nftables openssl python3-flask python3-yaml smartdns tcpdump
 
 install -d -m 755 /opt/mihomo-gateway/web /etc/mihomo-gateway/tls /var/lib/mihomo-gateway /var/log/mihomo-gateway
 install -m 644 "$ROOT/gateway/app/gateway.py" /opt/mihomo-gateway/gateway.py
 install -m 755 "$ROOT/gateway/app/monitor.py" /opt/mihomo-gateway/monitor.py
 install -m 755 "$ROOT/gateway/app/discover.py" /opt/mihomo-gateway/discover.py
+install -m 755 "$ROOT/gateway/app/traffic.py" /opt/mihomo-gateway/traffic.py
 install -m 644 "$ROOT/gateway/app/web/index.html" /opt/mihomo-gateway/web/index.html
 install -m 755 "$ROOT/gateway/scripts/mihomo-gateway-firewall" /usr/local/sbin/mihomo-gateway-firewall
 install -m 755 "$ROOT/gateway/scripts/mihomo-gateway-backup" /usr/local/sbin/mihomo-gateway-backup
@@ -90,6 +91,7 @@ fi
 systemctl enable --now mihomo-gateway-firewall.service mihomo.service mihomo-gateway-web.service mihomo-monitor.timer mihomo-discovery.timer mihomo-gateway-backup.timer
 systemctl enable --now smartdns.service mihomo-gateway-lists.timer mihomo-gateway-rps.service
 systemctl reload mihomo-gateway-web
+systemctl enable --now mihomo-traffic.service
 
 echo "Gateway UI: https://$GATEWAY_IP:9091/"
 echo "Add at least one manual server or subscription before installing the Merlin policy script."

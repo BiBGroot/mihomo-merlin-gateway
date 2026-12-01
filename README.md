@@ -124,7 +124,7 @@ The Web UI provides:
 - Observation of active encrypted-DNS, UDP-443, and default `MATCH` proxy connections.
 - Audit records that omit passwords, UUIDs, and subscription tokens.
 - Fail-open event history reported by Merlin.
-- Per-device active-connection DIRECT/proxy byte snapshots and a merged incident/change timeline. See [measurement scope](docs/observability.md); these are not cumulative totals and exclude fast-path bypass traffic.
+- Per-device active-connection snapshots plus persistent, per-MAC direct/proxy/unclassified IPv4 TCP/UDP packet-byte totals, including CN fast-path traffic observed at the gateway. A merged timeline and accounting coverage indicators expose failures and gaps. See [measurement scope](docs/observability.md); traffic outside the gateway is not measured.
 
 LAN inventory combines:
 

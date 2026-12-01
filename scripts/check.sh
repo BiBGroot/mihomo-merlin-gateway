@@ -5,7 +5,9 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 python3 -m py_compile \
   "$ROOT/gateway/app/gateway.py" \
   "$ROOT/gateway/app/monitor.py" \
+  "$ROOT/gateway/app/traffic.py" \
   "$ROOT/gateway/app/discover.py"
+python3 -m unittest discover -s "$ROOT/tests" -p test_traffic.py
 
 if command -v shellcheck >/dev/null 2>&1; then
   shellcheck -s sh \

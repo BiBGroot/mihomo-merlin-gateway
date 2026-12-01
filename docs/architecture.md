@@ -35,6 +35,7 @@ Port `1053` belongs to SmartDNS. Chinese-domain queries use its CN upstream grou
 - Merlin uses HTTP Basic authentication to retrieve device policies and report health state.
 - nmap performs ARP-based host discovery and does not scan ports.
 - SQLite stores line-quality and DNS-quality history. nftables and the Controller provide real-time per-device traffic, DNS packet counts, current egress distribution, encrypted-DNS observations, and UDP 443 observations. Audit and fail-open events use JSONL.
+- A separate passive Ethernet collector stores per-MAC cumulative IPv4 TCP/UDP packet bytes in SQLite, including CN fast-path traffic. It reads Controller metadata and core logs for classification, preserves unclassified bytes, reports collection gaps and never changes the packet-processing rules. See [accounting scope](observability.md).
 
 ## Fail-open
 

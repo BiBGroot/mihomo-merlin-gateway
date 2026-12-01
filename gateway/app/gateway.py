@@ -641,7 +641,18 @@ def device_traffic():
         if db:
             db.close()
     events.sort(key=lambda row: row["ts"], reverse=True)
-    return jsonify(ts=int(time.time()), scope="active_connections", devices=list(devices.values()), events=events[:50])
+    cumulative = {"devices": [], "status": {}, "gaps": []}
+    traffic_db = "/var/lib/mihomo-gateway/traffic.db"
+    if os.path.exists(traffic_db):
+        connection = sqlite3.connect(f"file:{traffic_db}?mode=ro", uri=True, timeout=2)
+        connection.row_factory = sqlite3.Row
+        try:
+            cumulative["devices"] = [dict(x) for x in connection.execute("SELECT mac,ip,kind,upload,download FROM totals")]
+            cumulative["status"] = dict(connection.execute("SELECT key,value FROM status").fetchall())
+            cumulative["gaps"] = [dict(x) for x in connection.execute("SELECT ts,detail FROM gaps ORDER BY ts DESC LIMIT 20")]
+        finally:
+            connection.close()
+    return jsonify(ts=int(time.time()), scope="active_connections", devices=list(devices.values()), events=events[:50], cumulative=cumulative)
 
 
 @app.get("/api/monitor")

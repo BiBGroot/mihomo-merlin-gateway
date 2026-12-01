@@ -87,6 +87,12 @@ document.querySelectorAll('[data-lang]').forEach(button=>button.addEventListener
 <div tabindex="0" role="region" aria-labelledby="trafficHeading" style="overflow:auto;max-height:440px">
 <table style="width:100%;white-space:nowrap"><thead style="position:sticky;top:0;background:#fff"><tr id="trafficColumns"></tr></thead><tbody id="trafficRows"></tbody></table>
 </div>
+<h2 id="cumulativeHeading" style="margin-top:32px">Cumulative Internet traffic</h2>
+<p id="cumulativeScope" class="muted"></p>
+<p id="cumulativeStatus" role="status"></p>
+<div tabindex="0" role="region" aria-labelledby="cumulativeHeading" style="overflow:auto;max-height:440px">
+<table style="width:100%;white-space:nowrap"><thead><tr id="cumulativeColumns"></tr></thead><tbody id="cumulativeRows"></tbody></table>
+</div>
 <h2 id="timelineHeading" style="margin-top:40px">Event timeline</h2>
 <div tabindex="0" role="region" aria-labelledby="timelineHeading" style="overflow:auto;max-height:360px">
 <table style="width:100%"><thead><tr id="timelineColumns"></tr></thead><tbody id="timelineRows"></tbody></table>
@@ -100,12 +106,27 @@ document.getElementById('refreshTraffic').className='btn';
 async function refreshDeviceTraffic(){
  const zh=lang==='zh',button=document.getElementById('refreshTraffic');
  const labels=zh?['设备','直连上传 / 下载','代理上传 / 下载','活动连接']:['Device','Direct upload / download','Proxy upload / download','Active connections'];
- document.getElementById('trafficHeading').textContent=zh?'设备流量':'Device traffic';
+ document.getElementById('trafficHeading').textContent=zh?'活动连接流量':'Active connection traffic';
  document.getElementById('timelineHeading').textContent=zh?'异常与变更时间线':'Incident and change timeline';
  document.getElementById('trafficScope').textContent=zh?'仅统计核心中仍活动的连接；连接关闭后数值会减少。大陆快速直连和未经过178的流量不包含在内，暂无累计统计。':'Active core connections only; values decrease when connections close. CN fast-path and traffic outside the gateway are not included. Cumulative totals are not available.';
  button.textContent=zh?'刷新':'Refresh';button.disabled=true;
  try{
   const data=await req('/api/device-traffic');
+  const cumulative=data.cumulative||{},status=cumulative.status||{},groups=new Map(),names=new Map((model?.clients||[]).map(x=>[x.mac?.toUpperCase(),x.name]));
+  for(const client of model?.clients||[]){if(client.mac)groups.set(client.mac.toUpperCase(),{mac:client.mac.toUpperCase(),ips:new Set(client.ip?[client.ip]:[]),direct:[0,0],proxy:[0,0],unknown:[0,0],measured:false})}
+  for(const row of cumulative.devices||[]){
+   const entry=groups.get(row.mac)||{mac:row.mac,ips:new Set(),direct:[0,0],proxy:[0,0],unknown:[0,0]};
+   entry.measured=true;entry.ips.add(row.ip);entry[row.kind][0]+=row.upload;entry[row.kind][1]+=row.download;groups.set(row.mac,entry);
+  }
+  document.getElementById('cumulativeHeading').textContent=zh?'累计互联网流量':'Cumulative Internet traffic';
+  document.getElementById('cumulativeScope').textContent=zh?'按 MAC 累计经过178的 IPv4 TCP/UDP 数据包字节，包含大陆快速直连；不含局域网、未经过178的直连流量。未确认路由归类的字节单列未分类。':'Per-MAC IPv4 TCP/UDP packet bytes observed at the gateway, including CN fast-path. Excludes LAN traffic and direct traffic outside this gateway. Unconfirmed routing is shown separately.';
+  const healthy=status.heartbeat&&Date.now()/1000-Number(status.heartbeat)<15;
+  document.getElementById('cumulativeStatus').textContent=status.since?`${zh?'起算':'Since'} ${time(Number(status.since))} · ${healthy?(zh?'采集中':'Collecting'):(zh?'采集已过期，数据可能有缺口':'Collector stale; coverage gap possible')} · ${zh?'历史 / 本次内核丢包':'Lifetime / session kernel drops'} ${status.dropped||0} / ${status.session_dropped||0} · ${zh?'最近采样':'Last sample'} ${time(Number(status.heartbeat))}`:(zh?'累计采集尚未启用':'Cumulative collector not enabled');
+  document.getElementById('cumulativeStatus').className=healthy?'muted':'warn';
+  document.getElementById('cumulativeColumns').innerHTML=(zh?['设备 / MAC','直连上传 / 下载','代理上传 / 下载','未分类上传 / 下载']:['Device / MAC','Direct upload / download','Proxy upload / download','Unclassified upload / download']).map(x=>`<th scope="col">${esc(x)}</th>`).join('');
+  document.getElementById('cumulativeRows').innerHTML=[...groups.values()].map(x=>`<tr><th scope="row" style="text-align:left">${esc(names.get(x.mac)||x.mac)}<br><span class="muted">${esc(x.mac)} · ${esc([...x.ips].join(', '))}</span></th>${['direct','proxy','unknown'].map(kind=>`<td>${x.measured?`${bytes(x[kind][0])} / ${bytes(x[kind][1])}`:(zh?'未观测':'Not observed')}</td>`).join('')}</tr>`).join('')||empty(4);
+  for(const gap of cumulative.gaps||[])data.events.push({ts:gap.ts,kind:'accounting_coverage',detail:gap.detail});
+  data.events.sort((a,b)=>b.ts-a.ts);
   document.getElementById('trafficColumns').innerHTML=labels.map(x=>`<th scope="col">${esc(x)}</th>`).join('');
   document.getElementById('trafficRows').innerHTML=data.devices.map(x=>`<tr><th scope="row" style="text-align:left">${esc(x.name)}<br><span class="muted">${esc(x.ip)}</span></th><td>${bytes(x.direct.upload)} / ${bytes(x.direct.download)}</td><td>${bytes(x.proxy.upload)} / ${bytes(x.proxy.download)}</td><td>${x.direct.connections+x.proxy.connections+x.unknown.connections}</td></tr>`).join('')||empty(4);
   document.getElementById('timelineColumns').innerHTML=(zh?['时间','事件','详情']:['Time','Event','Detail']).map(x=>`<th scope="col">${esc(x)}</th>`).join('');

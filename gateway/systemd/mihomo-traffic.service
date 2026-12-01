@@ -1,0 +1,17 @@
+[Unit]
+Description=Passive per-device Internet traffic accounting
+After=network-online.target mihomo.service
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/mihomo-gateway/site.env
+ExecStart=/usr/bin/python3 /opt/mihomo-gateway/traffic.py
+Restart=on-failure
+RestartSec=5
+Nice=10
+CPUQuota=20%
+MemoryMax=192M
+KillSignal=SIGINT
+
+[Install]
+WantedBy=multi-user.target

@@ -39,7 +39,7 @@ cp -L --remove-destination /etc/resolv.conf "$ROOTFS/etc/resolv.conf"
 chroot "$ROOTFS" apt-get update
 chroot "$ROOTFS" env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
   ca-certificates curl dnsutils gunicorn iproute2 iptables logrotate nmap nftables \
-  openssh-server openssl procps python3 python3-flask python3-yaml smartdns systemd systemd-sysv
+  openssh-server openssl procps python3 python3-flask python3-yaml smartdns tcpdump systemd systemd-sysv
 
 curl -fL --connect-timeout 15 --max-time 180 \
   "https://github.com/MetaCubeX/mihomo/releases/download/$MIHOMO_VERSION/mihomo-linux-amd64-$MIHOMO_VERSION.gz" \
@@ -59,6 +59,7 @@ install -d -m 0755 \
 install -m 0644 "$ROOT/gateway/app/gateway.py" "$ROOTFS/opt/mihomo-gateway/gateway.py"
 install -m 0755 "$ROOT/gateway/app/monitor.py" "$ROOTFS/opt/mihomo-gateway/monitor.py"
 install -m 0755 "$ROOT/gateway/app/discover.py" "$ROOTFS/opt/mihomo-gateway/discover.py"
+install -m 0755 "$ROOT/gateway/app/traffic.py" "$ROOTFS/opt/mihomo-gateway/traffic.py"
 install -m 0644 "$ROOT/gateway/app/web/index.html" "$ROOTFS/opt/mihomo-gateway/web/index.html"
 install -m 0755 "$ROOT/gateway/scripts/mihomo-gateway-firewall" "$ROOTFS/usr/local/sbin/mihomo-gateway-firewall"
 install -m 0755 "$ROOT/gateway/scripts/mihomo-gateway-backup" "$ROOTFS/usr/local/sbin/mihomo-gateway-backup"
@@ -71,6 +72,7 @@ install -D -m 0644 "$ROOT/gateway/config/mihomo-journald.conf" "$ROOTFS/etc/syst
 install -m 0644 "$ROOT/gateway/config/99-mihomo-gateway.conf" "$ROOTFS/etc/sysctl.d/99-mihomo-gateway.conf"
 cp "$ROOT/gateway/systemd/"* "$ROOTFS/etc/systemd/system/"
 chroot "$ROOTFS" python3 -m py_compile /opt/mihomo-gateway/gateway.py /opt/mihomo-gateway/monitor.py /opt/mihomo-gateway/discover.py
+chroot "$ROOTFS" python3 -m py_compile /opt/mihomo-gateway/traffic.py
 chroot "$ROOTFS" sh -n /usr/local/sbin/mihomo-gateway-setup
 chroot "$ROOTFS" sh -n /usr/local/sbin/mihomo-gateway-update-lists
 printf '%s\n' "$VERSION" > "$ROOTFS/etc/mihomo-gateway/release-version"
