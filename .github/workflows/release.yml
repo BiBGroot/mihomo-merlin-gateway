@@ -19,7 +19,7 @@ jobs:
         run: ./scripts/check.sh
 
       - name: Install template tools
-        run: sudo apt-get update && sudo apt-get install -y debootstrap zstd
+        run: sudo apt-get update && sudo apt-get install -y debootstrap zstd libguestfs-tools qemu-utils qemu-system-x86 cloud-image-utils
 
       - name: Build PVE Debian template
         shell: bash
@@ -31,6 +31,16 @@ jobs:
             "$version" \
             "$PWD/dist/mihomo-merlin-gateway-debian13-pve-amd64-${version}.tar.zst"
           sudo chown -R "$USER:$USER" dist
+
+      - name: Build and boot-check PVE VM image
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME:-manual-${GITHUB_SHA::7}}"
+          ./scripts/build-pve-vm.sh "$version" \
+            "$PWD/dist/mihomo-merlin-gateway-debian13-pve-amd64-${version}.tar.zst" \
+            "$PWD/dist/mihomo-merlin-gateway-debian13-pve-vm-amd64-${version}.qcow2"
+          ./scripts/smoke-pve-vm.sh "$PWD/dist/mihomo-merlin-gateway-debian13-pve-vm-amd64-${version}.qcow2"
 
       - name: Build Merlin package
         shell: bash
@@ -48,6 +58,7 @@ jobs:
           sha256sum \
             "mihomo-merlin-gateway-debian13-pve-amd64-${version}.tar.zst" \
             "mihomo-merlin-gateway-merlin-${version}.tar.gz" \
+            "mihomo-merlin-gateway-debian13-pve-vm-amd64-${version}.qcow2" \
             > SHA256SUMS
           rm -rf "$root"
 
@@ -58,6 +69,7 @@ jobs:
           path: |
             dist/*.tar.zst
             dist/*.tar.gz
+            dist/*.qcow2
             dist/SHA256SUMS
           if-no-files-found: error
 
@@ -70,7 +82,8 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             dist/*.tar.zst \
             dist/*.tar.gz \
+            dist/*.qcow2 \
             dist/SHA256SUMS \
             --generate-notes \
             --title "Mihomo Merlin Gateway $GITHUB_REF_NAME" \
-            --notes "Paired deployment: restore the Debian 13 PVE LXC template and install the matching Merlin package. Read docs/pve-lxc-deployment.md before installation. Independent Debian hosts should clone the official repository and use scripts/install-gateway.sh."
+            --notes "Choose the Debian 13 PVE LXC template or the boot-checked Cloud-Init VM disk, then install the matching Merlin package. Read docs/pve-lxc-deployment.md or docs/pve-vm-deployment.md. Includes all-line probe completion tracking and sortable monitoring tables. Independent Debian hosts can use scripts/install-gateway.sh."

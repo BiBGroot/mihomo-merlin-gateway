@@ -229,6 +229,8 @@ The Merlin package is part of the supported deployment, not an optional example.
 
 Follow [PVE LXC release deployment](docs/pve-lxc-deployment.md) to restore the template, initialize the gateway, and install the matching Merlin package. Use assets from the same version and verify `SHA256SUMS` before installation.
 
+For an isolated guest kernel, use the [PVE Cloud-Init VM disk](docs/pve-vm-deployment.md). [v0.3.4](https://github.com/BiBGroot/mihomo-merlin-gateway/releases/tag/v0.3.4) rebuilds both installation formats with sortable monitoring tables and the fix that tracks **Probe all** through actual completion. Neither image contains deployment credentials. Older release archives remain snapshots of their original code.
+
 The PVE template is for x86-64 privileged LXC on a dedicated gateway container. Independent Debian hosts should use the native installation below.
 
 ### 1. Prepare Mihomo

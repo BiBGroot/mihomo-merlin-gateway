@@ -7,7 +7,7 @@ The release deployment uses two matching assets:
 
 Both sides are required. The PVE container supplies the full Linux TPROXY data plane. Merlin selects devices, preserves the ASUS router's Wi-Fi and normal routing role, and sends only selected traffic to the container.
 
-The `v0.3.3` template includes the aligned bilingual operations console, persistent per-device traffic collector, and the cold-start fix for a Controller response containing `connections: null`. The release workflow builds the root filesystem from the tagged source; it does not export the private reference VM or its credentials. Download both assets and `SHA256SUMS` from the [v0.3.3 release](https://github.com/BiBGroot/mihomo-merlin-gateway/releases/tag/v0.3.3).
+The `v0.3.4` template includes sortable monitoring tables, all-line probe completion tracking, the aligned bilingual operations console, persistent per-device traffic collection, and the cold-start fix for `connections: null`. Earlier v0.3.3 archives do not include the probe completion fix. The release workflow builds the root filesystem from tagged source, without exporting the private reference VM or its credentials. Download matching assets and `SHA256SUMS` from [v0.3.4](https://github.com/BiBGroot/mihomo-merlin-gateway/releases/tag/v0.3.4). A [complete VM disk](pve-vm-deployment.md) is also available if you prefer a separate guest kernel.
 
 Independent Debian hosts do not need the template. Follow the native `scripts/install-gateway.sh` procedure in the main README instead.
 

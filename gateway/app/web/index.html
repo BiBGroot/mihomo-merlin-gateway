@@ -87,6 +87,10 @@ tbody tr:last-child>:is(th,td){border-bottom:0}
 .event-table tr>:first-child{inline-size:196px;white-space:nowrap}
 .event-table tr>:nth-child(2){inline-size:180px;overflow-wrap:anywhere}
 .event-table tr>:last-child{overflow-wrap:anywhere}
+th:has(>.sort-button){padding:0}.sort-button{font:inherit;color:inherit;border:0;background:transparent;inline-size:100%;min-block-size:44px;padding:12px 16px;display:flex;align-items:center;justify-content:inherit;gap:8px;cursor:pointer;text-align:inherit}
+.sort-button:hover{background:#e6edf7}.sort-icon::before{content:'↕';color:var(--muted);font-size:12px}
+th[aria-sort=ascending] .sort-icon::before{content:'↑'}th[aria-sort=descending] .sort-icon::before{content:'↓'}
+.traffic-table tr>:not(:first-child)>.sort-button,.data-table tr>:nth-child(n+3)>.sort-button,.quality-table tr>:nth-child(n+5)>.sort-button{justify-content:flex-end}
 .form-grid{align-items:end}.field label{line-height:1.5}.section-head{align-items:center;flex-wrap:wrap}
 .section-head>h2{min-inline-size:0}.section-head>.button{margin-inline-start:auto}
 .subsection-head{flex-wrap:wrap}#observability .subsection-head span{max-inline-size:none}
@@ -238,7 +242,7 @@ async function runAllProbes(resume=false){
 }
 $('probeButton').onclick=()=>runAllProbes();
 document.querySelectorAll('[data-lang]').forEach(button=>button.addEventListener('click',()=>queueMicrotask(renderAllProbeStatus)));
-function trafficPair(upload,download){return `<span class="traffic-pair"><span>${bytes(upload)}</span><span class="separator">/</span><span>${bytes(download)}</span></span>`}
+function trafficPair(upload,download){return `<span class="traffic-pair" data-value="${upload+download}"><span>${bytes(upload)}</span><span class="separator">/</span><span>${bytes(download)}</span></span>`}
 
 // Column roles are shared by static headers and asynchronously rendered rows.
 for(const [body,kind] of Object.entries({trafficRows:'traffic',cumulativeRows:'traffic',dataPlane:'data',dnsQuality:'dns',qualityBody:'quality',serversBody:'source',subscriptionsBody:'source',rulesetsBody:'source',timelineRows:'event',auditBody:'event',failOpen:'event'})){
@@ -253,4 +257,85 @@ for(const [body,kind] of Object.entries({trafficRows:'traffic',cumulativeRows:'t
   region.setAttribute('aria-labelledby',heading.id);
  }
 }
+
+const sortAnnouncement=document.createElement('p');
+sortAnnouncement.className='sr';sortAnnouncement.setAttribute('role','status');document.body.append(sortAnnouncement);
+const savedSorts=JSON.parse(localStorage.getItem('gateway-table-sorts')||'{}');
+const sortColumns={qualityBody:['text','text','text','text','number','number','number'],trafficRows:['text','number','number','number'],cumulativeRows:['text','number','number','number'],dataPlane:['text','text','number','number','number','number','number'],dnsQuality:['text','text','text','number','number','number','number','number']};
+function rawSortValue(body,row,index,type){
+ const cell=row.cells[index];
+ if(type==='text')return (cell.querySelector('strong')||cell).textContent.trim();
+ if(body.id==='qualityBody'){
+  const sample=(monitor.samples||[]).find(x=>x.node===row.cells[1].querySelector('strong')?.textContent);
+  return index===4?(sample?.ok?sample.delay:null):index===5?sample?.average_delay:sample?.availability;
+ }
+ if(body.id==='dnsQuality'){
+  const sample=(monitor.dns||[]).find(x=>x.profile===row.cells[0].textContent);
+  return sample?({3:sample.ok?sample.delay:null,4:sample.average_delay,5:sample.success_count,6:sample.availability,7:sample.ts})[index]:null;
+ }
+ if(body.id==='dataPlane'){
+  const ip=row.cells[0].querySelector('.muted')?.textContent;
+  const counters=model?.counters?.devices?.[ip];
+  return counters?({2:counters.tcp.packets,3:counters.tcp.bytes,4:counters.udp.packets,5:counters.udp.bytes,6:counters.tcp.bytes+counters.udp.bytes})[index]:null;
+ }
+ const value=cell.querySelector('[data-value]')?.dataset.value;
+ return value!=null?Number(value):/^\d+$/.test(cell.textContent.trim())?Number(cell.textContent):null;
+}
+for(const [id,types] of Object.entries(sortColumns)){
+ const body=$(id),table=body.closest('table');table.id=`${id}Table`;
+ const observer=new MutationObserver(refreshSort);
+ function observe(){observer.observe(table,{childList:true,subtree:true})}
+ function refreshSort(){
+  observer.disconnect();
+  [...table.tHead.rows[0].cells].forEach((header,index)=>{
+   if(!types[index])return;
+   if(!header.querySelector('.sort-button')){
+    const button=document.createElement('button');button.type='button';button.className='sort-button';
+    button.textContent=header.textContent;button.dataset.column=index;
+    const icon=document.createElement('span');icon.className='sort-icon';icon.setAttribute('aria-hidden','true');button.append(icon);
+    button.setAttribute('commandfor',table.id);button.setAttribute('command','--sort');
+    header.replaceChildren(button);
+   }
+   header.querySelector('button').setAttribute('aria-description',lang==='zh'?'可排序；流量按上传与下载合计排序':'Sortable; traffic uses upload plus download');
+   if(savedSorts[id]?.index===index)header.setAttribute('aria-sort',savedSorts[id].direction);else header.removeAttribute('aria-sort');
+  });
+  const state=savedSorts[id];
+  if(state&&body.rows.length&&!body.querySelector('.empty')){
+   const collator=new Intl.Collator(lang==='zh'?'zh-CN':'en',{numeric:true,sensitivity:'base'});
+   const values=[...body.rows].map(row=>({row,value:rawSortValue(body,row,state.index,types[state.index])}));
+   const factor=state.direction==='ascending'?1:-1;
+   values.sort((a,b)=>a.value==null?(b.value==null?0:1):b.value==null?-1:factor*(types[state.index]==='number'?a.value-b.value:collator.compare(a.value,b.value)));
+   for(const item of values)body.append(item.row);
+  }
+  observe();
+ }
+ function choose(button){
+  const index=Number(button.dataset.column),old=savedSorts[id];
+  savedSorts[id]={index,direction:old?.index===index&&old.direction==='ascending'?'descending':'ascending'};
+  localStorage.setItem('gateway-table-sorts',JSON.stringify(savedSorts));refreshSort();
+  sortAnnouncement.textContent=`${button.textContent} · ${savedSorts[id].direction==='ascending'?(lang==='zh'?'升序':'Ascending'):(lang==='zh'?'降序':'Descending')}`;
+ }
+ table.addEventListener('command',event=>{if(event.command==='--sort')choose(event.source)});
+ if(!('commandForElement' in HTMLButtonElement.prototype))table.addEventListener('click',event=>{const button=event.target.closest('.sort-button');if(button)choose(button)});
+ refreshSort();
+}
+const deviceSortLabel=document.createElement('label');deviceSortLabel.className='field';
+const deviceSortText=document.createElement('span'),deviceSort=document.createElement('select');
+deviceSort.className='control';deviceSortLabel.append(deviceSortText,deviceSort);document.querySelector('#devices .section-head').append(deviceSortLabel);
+function sortDevices(){
+ const list=$('deviceList'),collator=new Intl.Collator(lang==='zh'?'zh-CN':'en',{numeric:true,sensitivity:'base'});
+ const value=row=>deviceSort.value==='ip'?row.querySelector('small').textContent:deviceSort.value==='policy'?row.querySelector('select').value:row.querySelector('strong').textContent;
+ [...list.children].filter(row=>row.classList.contains('device')).sort((a,b)=>collator.compare(value(a),value(b))).forEach(row=>list.append(row));
+}
+function labelDeviceSort(){
+ const value=deviceSort.value||localStorage.getItem('gateway-device-sort')||'name';
+ deviceSortText.textContent=lang==='zh'?'排序':'Sort by';
+ deviceSort.replaceChildren(...(lang==='zh'?[['name','名称'],['ip','IP 地址'],['policy','策略']]:[['name','Name'],['ip','IP address'],['policy','Policy']]).map(([value,text])=>new Option(text,value)));
+ deviceSort.value=value;sortDevices();
+}
+deviceSort.addEventListener('change',()=>{localStorage.setItem('gateway-device-sort',deviceSort.value);sortDevices()});
+const deviceObserver=new MutationObserver(()=>{deviceObserver.disconnect();sortDevices();deviceObserver.observe($('deviceList'),{childList:true})});
+deviceObserver.observe($('deviceList'),{childList:true});
+document.querySelectorAll('[data-lang]').forEach(button=>button.addEventListener('click',()=>queueMicrotask(labelDeviceSort)));
+labelDeviceSort();
 </script></body></html>
