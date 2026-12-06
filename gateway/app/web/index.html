@@ -369,17 +369,33 @@ function mountDeviceGroups(){
   $('deviceList').before(outlets);
  }
  outlets.replaceChildren();
- const batch=document.createElement('label'), batchTitle=document.createElement('span'), destination=document.createElement('select');
- batch.className='field';
+ const oldToolbar=$('deviceBatchToolbar');
+ if(oldToolbar)oldToolbar.remove();
+ const batch=document.createElement('div'), batchTitle=document.createElement('label'), destination=document.createElement('select');
+ const move=document.createElement('button'), status=document.createElement('small'), actions=document.createElement('div');
+ batch.className='device-batch-toolbar';
+ batch.id='deviceBatchToolbar';
+ batchTitle.htmlFor='batchDestination';
  batchTitle.textContent=lang==='zh'?'移动勾选设备':'Move selected devices';
  destination.className='control';
+ destination.id='batchDestination';
+ destination.setAttribute('aria-describedby','batchMoveStatus');
+ move.type='button';
+ move.className='button';
+ move.textContent=lang==='zh'?'移动':'Move';
+ status.id='batchMoveStatus';
+ status.className='muted';
+ status.setAttribute('role','status');
+ actions.className='device-batch-actions';
  destination.replaceChildren(
   new Option(lang==='zh'?'选择目标分组':'Choose destination','skip'),
   new Option(lang==='zh'?'重要设备专线':'Dedicated','dedicated'),
   new Option(lang==='zh'?'普通设备订阅':'Subscription','subscription')
  );
- destination.addEventListener('change',()=>{
-  for(const checkbox of $('deviceList').querySelectorAll('[data-group-pick]:checked')){
+ destination.addEventListener('change',()=>updateDeviceBatch());
+ move.addEventListener('click',()=>{
+  const selected=[...$('deviceList').querySelectorAll('[data-group-pick]:checked')];
+  for(const checkbox of selected){
    const group=checkbox.closest('.device').querySelector('[data-group]');
    group.value=destination.value;
    group.dispatchEvent(new Event('change'));
@@ -387,9 +403,21 @@ function mountDeviceGroups(){
   }
   destination.value='skip';
   sortDevices();
+  updateDeviceBatch();
+  status.textContent=lang==='zh'? '分组已暂存，请保存并应用。':'Changes staged. Use Save & apply to commit.';
  });
- batch.append(batchTitle,destination);
- outlets.append(batch);
+ actions.append(destination,move);
+ const batchInfo=document.createElement('div');
+ batchInfo.className='device-batch-info';
+ batchInfo.append(batchTitle,status);
+ batch.append(batchInfo,actions);
+ batch.updateDeviceBatch=()=>{
+  const count=$('deviceList').querySelectorAll('[data-group-pick]:checked').length;
+  destination.disabled=!count;
+  move.disabled=!count||destination.value==='skip';
+  status.textContent=count?(lang==='zh'?`已勾选 ${count} 台设备`:`${count} selected`):(lang==='zh'?'请先勾选下方设备。':'Select devices below first.');
+ };
+ outlets.after(batch);
  for(const [key,outlet] of Object.entries(model.group_outlets||{})){
   const label=document.createElement('label'), title=document.createElement('span'), select=document.createElement('select');
   label.className='field';
@@ -446,12 +474,17 @@ function mountDeviceGroups(){
   const pickLabel=document.createElement('label'),pick=document.createElement('input');
   pick.type='checkbox';
   pick.dataset.groupPick='';
+  pick.addEventListener('change',updateDeviceBatch);
   pick.setAttribute('aria-label',`${lang==='zh'?'选中':'Select'} ${mode.closest('.device').querySelector('strong').textContent}`);
   pickLabel.className='device-pick';
   pickLabel.append(pick);
   mode.closest('.device').prepend(pickLabel);
   controls.append(mode,label);
  }
+ updateDeviceBatch();
+}
+function updateDeviceBatch(){
+ $('deviceBatchToolbar')?.updateDeviceBatch();
 }
 const syncDeviceModes=sync;
 sync=function(){
@@ -476,6 +509,16 @@ labelDeviceSort();
 .device-group .device-controls{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;align-items:end}
 .device-group .device-pick{display:grid;place-items:center;min-height:36px}
 .device-group>p{margin:.65rem .75rem}
+.device-batch-actions{display:flex;gap:8px}
+.device-batch-actions select{flex:1;min-width:0}
+.device-batch-actions button:disabled{opacity:.55;cursor:not-allowed}
+#deviceGroupOutlets:empty{display:none}
+#deviceGroupOutlets{margin-bottom:20px}
+.device-batch-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--soft)}
+.device-batch-info{display:grid;gap:4px}
+.device-batch-info label{font-weight:600}
+.device-batch-actions{flex:0 1 340px}
+@media(max-width:480px){.device-batch-actions{flex-basis:100%}}
 .shell.page{max-width:1480px}
 .shell.page section:not(.device-group){border-radius:8px}
 .section-head{align-items:center;flex-wrap:wrap}
