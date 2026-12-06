@@ -355,6 +355,16 @@ Runtime files are removed. `/etc/mihomo-gateway` and `/var/backups/mihomo-gatewa
 - The Mihomo controller is never exposed to the LAN.
 - Audit entries exclude known secret fields, but backups contain the full runtime configuration.
 - Share links and subscription URLs are credentials. Never put them in public Issues, screenshots, logs, or commits.
+
+### Device outlet groups
+
+![Device grouping with sample devices and outlets](docs/device-outlet-groups.jpg)
+
+In **Devices**, assign each proxy-enabled device to **Dedicated** or **Subscription**, then save. Use the same selector to move a device or return it to **Ungrouped** (direct access). Membership follows the saved MAC address. A first-time save requires assigning every currently proxied device; legacy installations keep their original routing until that save.
+
+Select each group's outlet at the top of **Devices** after applying. Dedicated uses enabled manual servers and manual Auto. Subscription uses enabled subscription providers and initially rejects proxy requests until a subscription node is selected. Each group is independent. Rule-mode direct and reject rules still apply. The existing gateway-wide Merlin fail-open behavior and shared DNS path remain in place.
+
+The first save restarts Mihomo to open the group listeners. On an existing gateway, install the updated application, web UI, and firewall script together before enabling groups.
 - The UI is a trusted-LAN administrative service, not an Internet-facing control panel.
 - Read [SECURITY.md](SECURITY.md) before publishing a fork or opening an Issue.
 

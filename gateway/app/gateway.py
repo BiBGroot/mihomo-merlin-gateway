@@ -222,9 +222,39 @@ def build_config(settings):
         "rules": ["IP-CIDR,198.18.0.0/16,PROXY,no-resolve"] + [f"RULE-SET,{x['name']},{x['target']}" for x in settings["rulesets"] if x.get("enabled", True)] + ["MATCH,PROXY"],
     }
     cn_domain = next((x for x in settings["rulesets"] if x.get("enabled", True) and x["name"] == "cn_domain"), None)
+    if settings.get("device_groups") is not None:
+        add_device_group_routes(config, selectable, provider_names)
     if cn_domain:
         config["dns"]["nameserver-policy"] = {"rule-set:cn_domain": ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"]}
     return config
+
+
+def add_device_group_routes(config, manual_nodes, providers):
+    base_rules = config["rules"]
+    config["sub-rules"] = {}
+    group_rules = []
+    for group, rule_port, global_port, choices, sources in (
+        ("dedicated", 7897, 7898, manual_nodes, []),
+        ("subscription", 7899, 7900, [], providers),
+    ):
+        outlet = f"DEVICE-{group.upper()}"
+        config["proxy-groups"].append({
+            "name": outlet,
+            "type": "select",
+            "proxies": choices or ["REJECT"],
+            "use": sources,
+        })
+        rule_inbound = f"tproxy-{group}-rule"
+        config["listeners"].extend([
+            {"name": rule_inbound, "type": "tproxy", "listen": "0.0.0.0", "port": rule_port, "udp": True},
+            {"name": f"tproxy-{group}-global", "type": "tproxy", "listen": "0.0.0.0", "port": global_port, "udp": True, "proxy": outlet},
+        ])
+        config["sub-rules"][group] = [
+            ",".join(outlet if field == "PROXY" else field for field in rule.split(","))
+            for rule in base_rules
+        ]
+        group_rules.append(f"SUB-RULE,(IN-NAME,{rule_inbound}),{group}")
+    config["rules"] = group_rules + base_rules
 
 
 def write_devices(settings):
@@ -232,6 +262,15 @@ def write_devices(settings):
     rule = ", ".join(devices["rule"]) or "192.0.2.1"
     glob = ", ".join(devices["global"]) or "192.0.2.1"
     content = f"RULE_DEVICES='{rule}'\nGLOBAL_DEVICES='{glob}'\n"
+    groups = settings.get("device_groups", {})
+    for group in ("dedicated", "subscription"):
+        members = {mac.upper() for mac in groups.get(group, [])}
+        selected = {
+            mode: [mac for mac in settings["devices"].get(mode, []) if mac.upper() in members]
+            for mode in ("rule", "global")
+        }
+        for mode, addresses in resolve_device_ips({"devices": selected}).items():
+            content += f"{group.upper()}_{mode.upper()}='{', '.join(addresses)}'\n"
     path = f"{ROOT}/devices.conf"
     old = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
     if content == old:
@@ -279,6 +318,17 @@ def validate_settings(settings):
     for address in rule + glob:
         if not re.fullmatch(r"(?:[0-9A-F]{2}:){5}[0-9A-F]{2}", address.upper()):
             raise ValueError(f"设备 MAC 不可用：{address}")
+    groups = settings.get("device_groups")
+    if groups is not None:
+        if not isinstance(groups, dict) or set(groups) != {"dedicated", "subscription"}:
+            raise ValueError("设备分组无效")
+        members = []
+        for group in groups.values():
+            if not isinstance(group, list) or any(not isinstance(mac, str) or not re.fullmatch(r"(?:[0-9A-F]{2}:){5}[0-9A-F]{2}", mac.upper()) for mac in group):
+                raise ValueError("设备分组 MAC 无效")
+            members.extend(mac.upper() for mac in group)
+        if len(set(members)) != len(members) or not {mac.upper() for mac in rule + glob} <= set(members):
+            raise ValueError("代理设备必须且只能属于一个分组")
     auto = settings.get("auto", {})
     uri = urllib.parse.urlsplit(auto.get("url", ""))
     if uri.scheme != "https" or not uri.netloc:
@@ -358,7 +408,8 @@ def data_plane_counters():
                 continue
             for expression in rule.get("expr", []):
                 if "counter" in expression:
-                    result[name] = expression["counter"]
+                    for metric in ("packets", "bytes"):
+                        result[name][metric] += expression["counter"][metric]
     except Exception:
         pass
     return result
@@ -475,12 +526,11 @@ def apply_settings_locked(settings):
             os.replace(settings_candidate, SETTINGS)
         if config_changed:
             os.replace(candidate, CONFIG)
-        devices_changed = write_devices(settings)
-        if devices_changed:
-            subprocess.run(["systemctl", "reload", "mihomo-gateway-firewall"], check=True, timeout=15)
         if config_changed:
             subprocess.run(["systemctl", "restart", "mihomo"], check=True, timeout=20)
             wait_core()
+        if write_devices(settings):
+            subprocess.run(["systemctl", "reload", "mihomo-gateway-firewall"], check=True, timeout=15)
     except Exception:
         for source, backup in backups.items():
             os.replace(backup, source)
@@ -593,6 +643,10 @@ def state():
     return jsonify(
         settings=settings,
         runtime=runtime,
+        group_outlets={
+            group: api(f"/proxies/DEVICE-{group.upper()}")
+            for group in ("dedicated", "subscription")
+        } if core and settings.get("device_groups") is not None else {},
         auto_runtime=auto_runtime,
         auto_active=runtime.get("now") == "MANUAL-AUTO",
         core=core,
@@ -753,7 +807,11 @@ def save_settings():
 @app.post("/api/select")
 def select_proxy():
     name = request.json["name"]
-    api("/proxies/PROXY", "PUT", {"name": name})
+    group = request.json.get("group")
+    if group is not None and group not in ("dedicated", "subscription"):
+        raise ValueError("出口分组无效")
+    outlet = f"DEVICE-{group.upper()}" if group else "PROXY"
+    api(f"/proxies/{outlet}", "PUT", {"name": name})
     audit_event("proxy_select", f"出口切换为 {name}")
     return jsonify(ok=True)
 

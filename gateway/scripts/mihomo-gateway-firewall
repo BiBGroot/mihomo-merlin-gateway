@@ -24,6 +24,17 @@ for item in "rule:$RULE_DEVICES" "global:$GLOBAL_DEVICES"; do
     iifname \"$LAN_INTERFACE\" ip saddr $ip meta l4proto udp counter comment \"device:$mode:$ip:udp\""
   done
 done
+GROUP_RULES=""
+for item in "7897:${DEDICATED_RULE:-}" "7898:${DEDICATED_GLOBAL:-}" "7899:${SUBSCRIPTION_RULE:-}" "7900:${SUBSCRIPTION_GLOBAL:-}"; do
+  addresses=${item#*:}
+  [ -n "$addresses" ] || continue
+  case ${item%%:*} in
+    7897|7899) counter=rule_devices ;;
+    *) counter=global_devices ;;
+  esac
+  GROUP_RULES="$GROUP_RULES
+    iifname \"$LAN_INTERFACE\" ip saddr { $addresses } meta l4proto { tcp, udp } counter meta mark set 0x1 tproxy ip to :${item%%:*} accept comment \"$counter\""
+done
 cat > "$RULESET" <<EOF
 delete table inet mihomo_gateway
 table inet mihomo_gateway {
@@ -50,6 +61,7 @@ table inet mihomo_gateway {
     iifname "$LAN_INTERFACE" ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/3 } return
 $DEVICE_COUNTERS
     iifname "$LAN_INTERFACE" ip saddr @cn_direct_devices ip daddr @cn_ipv4 meta l4proto { tcp, udp } counter meta mark set 0x20 accept comment "cn_direct"
+$GROUP_RULES
     iifname "$LAN_INTERFACE" ip saddr @rule_devices meta l4proto { tcp, udp } counter meta mark set 0x1 tproxy ip to :7895 accept comment "rule_devices"
     iifname "$LAN_INTERFACE" ip saddr @global_devices meta l4proto { tcp, udp } counter meta mark set 0x1 tproxy ip to :7896 accept comment "global_devices"
   }

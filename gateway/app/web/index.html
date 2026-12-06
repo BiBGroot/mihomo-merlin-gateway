@@ -334,7 +334,107 @@ function labelDeviceSort(){
  deviceSort.value=value;sortDevices();
 }
 deviceSort.addEventListener('change',()=>{localStorage.setItem('gateway-device-sort',deviceSort.value);sortDevices()});
-const deviceObserver=new MutationObserver(()=>{deviceObserver.disconnect();sortDevices();deviceObserver.observe($('deviceList'),{childList:true})});
+function mountDeviceGroups(){
+ if(!model)return;
+ const saved=model.settings.device_groups;
+ let outlets=$('deviceGroupOutlets');
+ if(!outlets){
+  outlets=document.createElement('div');
+  outlets.id='deviceGroupOutlets';
+  outlets.className='form-grid';
+  $('deviceList').before(outlets);
+ }
+ outlets.replaceChildren();
+ const batch=document.createElement('label'), batchTitle=document.createElement('span'), destination=document.createElement('select');
+ batch.className='field';
+ batchTitle.textContent=lang==='zh'?'移动勾选设备':'Move selected devices';
+ destination.className='control';
+ destination.replaceChildren(
+  new Option(lang==='zh'?'选择目标分组':'Choose destination','skip'),
+  new Option(lang==='zh'?'重要设备专线':'Dedicated','dedicated'),
+  new Option(lang==='zh'?'普通设备订阅':'Subscription','subscription')
+ );
+ destination.addEventListener('change',()=>{
+  for(const checkbox of $('deviceList').querySelectorAll('[data-group-pick]:checked')){
+   const group=checkbox.closest('.device').querySelector('[data-group]');
+   group.value=destination.value;
+   group.dispatchEvent(new Event('change'));
+   checkbox.checked=false;
+  }
+  destination.value='skip';
+ });
+ batch.append(batchTitle,destination);
+ outlets.append(batch);
+ for(const [key,outlet] of Object.entries(model.group_outlets||{})){
+  const label=document.createElement('label'), title=document.createElement('span'), select=document.createElement('select');
+  label.className='field';
+  title.textContent=key==='dedicated'?(lang==='zh'?'专线出口':'Dedicated outlet'):(lang==='zh'?'订阅出口':'Subscription outlet');
+  select.className='control';
+  select.replaceChildren(...outlet.all.map(name=>new Option(name,name)));
+  select.value=outlet.now;
+  select.addEventListener('change',async()=>{
+   select.disabled=true;
+   try{
+    await req('/api/select',{method:'POST',body:JSON.stringify({group:key,name:select.value})});
+    outlet.now=select.value;
+    toast(t('switched'),true);
+   }catch(error){
+    select.value=outlet.now;
+    toast(error.message);
+   }finally{select.disabled=false}
+  });
+  label.append(title,select);
+  outlets.append(label);
+ }
+ for(const mode of $('deviceList').querySelectorAll('[data-device]')){
+  if(mode.parentNode.querySelector('[data-group]'))continue;
+  const label=document.createElement('label');
+  label.className='field';
+  const title=document.createElement('span'),group=document.createElement('select');
+  title.textContent=lang==='zh'?'出口分组':'Outlet group';
+  group.className='control';
+  group.dataset.group=mode.dataset.device;
+  const options=lang==='zh'
+   ? [['','未分组'],['dedicated','重要设备专线'],['subscription','普通设备订阅']]
+   : [['','Ungrouped'],['dedicated','Dedicated'],['subscription','Subscription']];
+  group.replaceChildren(...options.map(([value,name])=>new Option(name,value)));
+  const mac=mode.dataset.device.toUpperCase();
+  group.value=saved?Object.keys(saved).find(key=>saved[key].some(value=>value.toUpperCase()===mac))||'':'';
+  let previous=group.value;
+  group.addEventListener('change',()=>{
+   if(!group.value&&mode.value!=='direct'){
+    if(!confirm(lang==='zh'?'移出分组后，该设备会恢复直连。继续吗？':'Removing this device switches it to direct access. Continue?')){
+     group.value=previous;
+     return;
+    }
+    mode.value='direct';
+   }
+   previous=group.value;
+   model.settings.device_groups??={dedicated:[],subscription:[]};
+  });
+  label.append(title,group);
+  const controls=document.createElement('div');
+  controls.className='field';
+  mode.setAttribute('aria-label',lang==='zh'?'设备代理模式':'Device proxy mode');
+  mode.before(controls);
+  const pickLabel=document.createElement('label'),pick=document.createElement('input');
+  pick.type='checkbox';
+  pick.dataset.groupPick='';
+  pickLabel.append(pick,lang==='zh'?' 批量移动':' Select for move');
+  controls.append(mode,label,pickLabel);
+ }
+}
+const syncDeviceModes=sync;
+sync=function(){
+ syncDeviceModes();
+ if(!model.settings.device_groups)return;
+ const groups={dedicated:[],subscription:[]};
+ for(const group of $('deviceList').querySelectorAll('[data-group]')){
+  if(group.value)groups[group.value].push(group.dataset.group);
+ }
+ model.settings.device_groups=groups;
+};
+const deviceObserver=new MutationObserver(()=>{deviceObserver.disconnect();mountDeviceGroups();sortDevices();deviceObserver.observe($('deviceList'),{childList:true})});
 deviceObserver.observe($('deviceList'),{childList:true});
 document.querySelectorAll('[data-lang]').forEach(button=>button.addEventListener('click',()=>queueMicrotask(labelDeviceSort)));
 labelDeviceSort();
