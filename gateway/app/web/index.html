@@ -479,7 +479,12 @@ function mountDeviceGroups(){
   pickLabel.className='device-pick';
   pickLabel.append(pick);
   mode.closest('.device').prepend(pickLabel);
-  controls.append(mode,label);
+  const inspect=document.createElement('button');
+  inspect.type='button';
+  inspect.className='text-button';
+  inspect.textContent=lang==='zh'?'诊断':'Inspect';
+  inspect.addEventListener('click',()=>openDeviceInspector(mode.dataset.device));
+  controls.append(mode,label,inspect);
  }
  updateDeviceBatch();
 }
@@ -500,8 +505,119 @@ const deviceObserver=new MutationObserver(()=>{deviceObserver.disconnect();mount
 deviceObserver.observe($('deviceList'),{childList:true});
 document.querySelectorAll('[data-lang]').forEach(button=>button.addEventListener('click',()=>queueMicrotask(labelDeviceSort)));
 labelDeviceSort();
+const renderGatewayWorkspaces=render;
+render=function(){
+ renderGatewayWorkspaces();
+ const status=model.router_status||{}, ribbon=$('operationsRibbon');
+ const zh=lang==='zh';
+ const outlets=model.group_outlets||{};
+ const labels=[
+  [zh?'Merlin 引流':'Merlin routing',status.state||t('notReported')],
+  [zh?'最近上报':'Last report',time(status.ts)],
+  [zh?'策略应用':'Policy applied',time(status.applied_at)],
+  [zh?'专线出口':'Dedicated outlet',outlets.dedicated?.now],
+  [zh?'订阅出口':'Subscription outlet',outlets.subscription?.now],
+ ];
+ ribbon.replaceChildren(...labels.map(([label,value])=>{
+  const cell=document.createElement('div'), key=document.createElement('span'), text=document.createElement('strong');
+  key.textContent=label;
+  text.textContent=value||'—';
+  if(value==='REJECT'||/^(fail-open|recovering):/.test(value||''))text.className='warn';
+  cell.append(key,text);
+  return cell;
+ }));
+ $('snapshotSave').textContent=zh?'生成快照':'Save snapshot';
+ $('snapshotRestore').textContent=zh?'预览回滚':'Preview restore';
+ $('diagnosticExport').textContent=zh?'导出诊断摘要':'Export diagnostic summary';
+};
+async function operationsSnapshot(restore){
+ const zh=lang==='zh';
+ try{
+  if(!restore){
+   await req('/api/operations/snapshot',{method:'POST',body:'{}'});
+   toast(zh?'已保存配置快照':'Snapshot saved',true);
+   return;
+  }
+  const preview=await req('/api/operations/restore',{method:'POST',body:JSON.stringify({preview:true})});
+  if(preview.requires_restart){
+   toast(zh?'该快照需要重启 Mihomo，已阻止回滚。':'This snapshot requires a Mihomo restart. Restore blocked.');
+   return;
+  }
+  if(!confirm(zh?`恢复 ${time(preview.ts)} 的快照？`:`Restore snapshot from ${time(preview.ts)}?`))return;
+  await req('/api/operations/restore',{method:'POST',body:JSON.stringify({snapshot_ts:preview.ts})});
+  await load();
+  toast(zh?'快照已恢复':'Snapshot restored',true);
+ }catch(error){toast(error.message)}
+}
+async function openDeviceInspector(mac){
+ const panel=$('deviceInspector'), output=$('inspectorOutput');
+ const zh=lang==='zh';
+ $('inspectorTitle').textContent=zh?'设备链路诊断':'Device path inspector';
+ $('inspectorClose').textContent=t('close');
+ output.textContent=zh?'正在读取连接…':'Reading connections…';
+ if(!panel.open)panel.show();
+ const token=Symbol();
+ panel.requestToken=token;
+ try{
+  const info=await req('/api/device-inspector/'+encodeURIComponent(mac));
+  if(!panel.open||panel.requestToken!==token)return;
+  const meta=document.createElement('p'), list=document.createElement('ul');
+  meta.textContent=[info.ip,t(info.mode),info.group||'—',time(info.observed_at)].join(' · ');
+  for(const row of info.connections){
+   const item=document.createElement('li'), outlet=document.createElement('strong');
+   outlet.textContent=[...row.chains].reverse().join(' → ')||'—';
+   const detail=document.createElement('p');
+   detail.textContent=[row.start,row.network,[row.host,row.port].filter(Boolean).join(':'),row.rule,row.rule_payload].filter(Boolean).join(' · ');
+   item.append(outlet,detail);
+   list.append(item);
+  }
+  const scope=document.createElement('p');
+  scope.className='muted';
+  scope.textContent=info.connections.length
+   ? (zh?'Mihomo 活跃连接快照':'Active Mihomo connections')
+   : (zh?'暂无活跃连接，发起新请求后重新打开诊断。':'No active connections. Open again after generating traffic.');
+  const path=document.createElement('p');
+  path.className='muted';
+  const counters=info.path_counters;
+  path.textContent=counters
+   ? `CN ${bytes(counters.cn.bytes)} · Mihomo ${bytes(counters.mihomo.bytes)} · ${zh?'规则加载以来':'since rule load'}`
+   : (zh?'暂无设备路径计数':'No device path counters');
+  output.replaceChildren(meta,path,scope,list);
+ }catch(error){
+  if(panel.requestToken===token)output.textContent=error.message;
+ }
+}
 </script>
+<div id="operationsTools">
+ <div id="operationsRibbon"></div>
+ <div class="device-batch-actions">
+  <button class="button" id="snapshotSave" type="button">生成快照</button>
+  <button class="button" id="snapshotRestore" type="button">预览回滚</button>
+  <a class="button" id="diagnosticExport" href="/api/operations/diagnostic">导出诊断摘要</a>
+ </div>
+</div>
+<script>
+document.querySelector('.overview').after($('operationsTools'));
+$('snapshotSave').addEventListener('click',()=>operationsSnapshot(false));
+$('snapshotRestore').addEventListener('click',()=>operationsSnapshot(true));
+</script>
+<dialog id="deviceInspector" aria-labelledby="inspectorTitle">
+ <div class="section-head">
+  <h2 id="inspectorTitle">设备链路诊断</h2>
+  <form method="dialog"><button id="inspectorClose" class="button" autofocus>关闭</button></form>
+ </div>
+ <div id="inspectorOutput" aria-live="polite"></div>
+</dialog>
 <style>
+#operationsTools{padding:12px;background:white;border:1px solid var(--line);border-radius:8px}
+#operationsRibbon{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin-bottom:12px}
+#operationsRibbon div{display:grid;gap:4px;overflow-wrap:anywhere}
+#operationsRibbon span{color:var(--muted);font-size:12px}
+#deviceInspector{position:fixed;inset:0 0 0 auto;margin:auto 0;width:min(540px,100%);max-height:92dvh}
+#inspectorOutput{overflow-wrap:anywhere}
+#inspectorOutput ul{list-style:none;padding:0}
+#inspectorOutput li{padding:12px 0;border-top:1px solid var(--line)}
+#inspectorOutput li p{margin:4px 0 0}
 #deviceList{display:block;margin-top:1.25rem}
 .device-group{margin:0 0 1.5rem;padding:0;border:0;border-radius:0}
 .device-group h3{font-size:14px;margin:0;padding:.65rem .75rem;background:var(--soft);border-bottom:1px solid var(--line)}

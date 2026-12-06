@@ -76,6 +76,23 @@ def audit_event(action, detail=""):
         handle.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
+def audit_device_changes(before, after):
+    def assignments(settings):
+        rows = {}
+        for field in ("device_groups", "devices"):
+            for value, members in settings.get(field, {}).items():
+                for mac in members:
+                    rows.setdefault(mac.upper(), {})[field] = value
+        return rows
+    old, new = assignments(before), assignments(after)
+    for mac in sorted(old.keys() | new.keys()):
+        left, right = old.get(mac, {}), new.get(mac, {})
+        if left != right:
+            def describe(row):
+                return f"{row.get('device_groups', 'ungrouped')}/{row.get('devices', 'direct')}"
+            audit_event("device_policy", f"{mac}: {describe(left)} → {describe(right)}")
+
+
 def load_clients():
     try:
         with open(CLIENTS, encoding="utf-8") as handle:
@@ -489,7 +506,7 @@ def recent_audit(limit=30):
         return []
 
 
-def apply_settings_locked(settings):
+def apply_settings_locked(settings, *, allow_core_restart=True):
     validate_settings(settings)
     config = build_config(settings)
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".yaml", dir=ROOT, delete=False) as handle:
@@ -505,6 +522,9 @@ def apply_settings_locked(settings):
     new_config = open(candidate, encoding="utf-8").read()
     settings_changed = settings != old_settings
     config_changed = new_config != old_config
+    if config_changed and not allow_core_restart:
+        os.unlink(candidate)
+        raise ValueError("Snapshot changes the Mihomo configuration and requires maintenance")
     group_outlets = ("DEVICE-DEDICATED", "DEVICE-SUBSCRIPTION")
     selections = {}
     if config_changed and old_settings.get("device_groups") is not None:
@@ -544,7 +564,8 @@ def apply_settings_locked(settings):
         for source, backup in backups.items():
             os.replace(backup, source)
         write_devices(load_settings())
-        subprocess.run(["systemctl", "restart", "mihomo-gateway-firewall", "mihomo"], check=False, timeout=30)
+        units = ["mihomo-gateway-firewall", "mihomo"] if config_changed else ["mihomo-gateway-firewall"]
+        subprocess.run(["systemctl", "reload" if not config_changed else "restart", *units], check=False, timeout=30)
         raise
     finally:
         for path in (candidate, settings_candidate, *backups.values()):
@@ -556,6 +577,57 @@ def apply_settings(settings):
     with open(APPLY_LOCK, "w", encoding="utf-8") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         apply_settings_locked(settings)
+
+
+@app.post("/api/operations/snapshot")
+def capture_operations_snapshot():
+    with open(APPLY_LOCK, "w", encoding="utf-8") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        with tempfile.NamedTemporaryFile("w", dir=ROOT, encoding="utf-8", delete=False) as handle:
+            json.dump({"ts": int(time.time()), "settings": load_settings()}, handle)
+        os.replace(handle.name, f"{ROOT}/operations-snapshot.json")
+    audit_event("snapshot_saved")
+    return jsonify(ok=True)
+
+
+@app.post("/api/operations/restore")
+def restore_operations_snapshot():
+    with open(APPLY_LOCK, "w", encoding="utf-8") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        snapshot = read_json(f"{ROOT}/operations-snapshot.json", {})
+        if not snapshot:
+            return jsonify(error="No saved snapshot"), 404
+        settings = snapshot["settings"]
+        current = load_settings()
+        requires_restart = yaml.safe_dump(build_config(settings), allow_unicode=True, sort_keys=False) != open(CONFIG, encoding="utf-8").read()
+        if request.json.get("preview") is True:
+            return jsonify(ts=snapshot["ts"], requires_restart=requires_restart,
+                           device_policy_changed=any(settings.get(key) != current.get(key)
+                                                     for key in ("devices", "device_groups")))
+        if request.json.get("snapshot_ts") != snapshot["ts"]:
+            return jsonify(error="Snapshot changed. Preview again."), 409
+        apply_settings_locked(settings, allow_core_restart=False)
+    audit_event("snapshot_restored")
+    return jsonify(ok=True)
+
+
+@app.get("/api/operations/diagnostic")
+def export_operations_diagnostic():
+    settings = load_settings()
+    router = read_json(ROUTER_STATUS, {})
+    response = jsonify(
+        observed_at=int(time.time()),
+        router={"last_report": router.get("ts"), "applied_at": router.get("applied_at"),
+                "rtt_ms": router.get("rtt_ms"), "mode": router.get("state", "").split(":")[0]},
+        devices={mode: len(rows) for mode, rows in settings["devices"].items()},
+        groups={group: len(rows) for group, rows in settings.get("device_groups", {}).items()},
+        enabled_sources={key: sum(bool(item.get("enabled", True)) for item in settings[key])
+                         for key in ("servers", "subscriptions", "rulesets")},
+        event_types=[{"ts": item["ts"], "action": item["action"]} for item in recent_audit()],
+    )
+    response.headers["Content-Disposition"] = "attachment; filename=mihomo-gateway-diagnostic.json"
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 def parse_uri(raw):
@@ -666,6 +738,49 @@ def state():
         router_status=read_json(ROUTER_STATUS, {}),
         fail_open=fail_open_events(),
         audit=recent_audit(),
+    )
+
+
+@app.get("/api/device-inspector/<mac>")
+def device_inspector(mac):
+    mac = mac.upper()
+    if not re.fullmatch(r"(?:[0-9A-F]{2}:){5}[0-9A-F]{2}", mac):
+        return jsonify(error="Invalid device MAC"), 400
+    client = next((row for row in load_clients() if row.get("mac", "").upper() == mac), None)
+    if client is None:
+        return jsonify(error="Device has no current address"), 404
+    settings = load_settings()
+    group = next((name for name, members in settings.get("device_groups", {}).items()
+                  if mac in {member.upper() for member in members}), None)
+    mode = next((name for name, members in settings["devices"].items()
+                 if mac in {member.upper() for member in members}), "direct")
+    rows = []
+    for connection in api("/connections").get("connections") or []:
+        metadata = connection.get("metadata", {})
+        if metadata.get("sourceIP") != client["ip"]:
+            continue
+        rows.append({
+            "start": connection.get("start"),
+            "network": metadata.get("network"),
+            "host": metadata.get("host") or metadata.get("destinationIP"),
+            "port": metadata.get("destinationPort"),
+            "rule": connection.get("rule"),
+            "rule_payload": connection.get("rulePayload"),
+            "chains": connection.get("chains") or [],
+        })
+    rows.sort(key=lambda item: item["start"] or "", reverse=True)
+    counters = data_plane_counters()["devices"].get(client["ip"], {})
+    paths = None
+    if counters and (mode == "global" or "cn" in counters):
+        cn = counters.get("cn", {"packets": 0, "bytes": 0})
+        paths = {"cn": cn, "mihomo": {
+            key: counters["tcp"][key] + counters["udp"][key] - cn[key]
+            for key in ("packets", "bytes")
+        }}
+    return jsonify(
+        ip=client["ip"], mode=mode, group=group, connections=rows[:50],
+        path_counters=paths,
+        observed_at=int(time.time()), scope="active_mihomo_connections",
     )
 
 
@@ -810,6 +925,7 @@ def save_settings():
         f"设备策略 {sum(map(len, before.get('devices', {}).values()))}→{sum(map(len, settings.get('devices', {}).values()))}"
     )
     audit_event("settings_apply", detail)
+    audit_device_changes(before, settings)
     return jsonify(ok=True)
 
 
@@ -859,6 +975,11 @@ def router_status():
     rtt = data.get("rtt_ms")
     row = {"ts": int(time.time()), "state": state, "rtt_ms": rtt}
     previous = read_json(ROUTER_STATUS, {})
+    row["applied_at"] = row["ts"] if state.startswith(("active:", "direct:")) else previous.get("applied_at")
+    row["policy_state"] = state.partition(":")[0] if ":" in state else "unknown"
+    recovery = re.match(r"recovering: (\d+)/(\d+) healthy checks", state)
+    if recovery:
+        row["recovery"] = {"passed": int(recovery[1]), "required": int(recovery[2])}
     event_only = bool(data.get("event_only"))
     if not event_only:
         write_json_atomic(ROUTER_STATUS, row)

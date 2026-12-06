@@ -23,3 +23,10 @@ In Quality, **Probe all** polls the monitor service until its actual task state 
 Quality, active/cumulative traffic, device data-plane counters and DNS health have sortable column headers. First activation sorts ascending; a second sorts descending. Numeric columns use underlying numeric values rather than formatted strings; traffic pairs sort by upload plus download bytes. Missing measurements stay last in either direction. Sort choices persist locally and are reapplied when monitoring data refreshes. Device inventory also offers Name, IP address and Policy sorting. These are presentation operations only; rule-provider order, device modes, server selection and unsaved configuration are not changed.
 
 Deployment installs the independent collector and updates management code/static HTML with a graceful Gunicorn HUP. Mihomo and SmartDNS remain running. Validation covers synthetic packet direction/classification, avoidance of gateway-side SNAT double counting, database persistence, live counter growth and drop diagnostics, plus a local browser fixture in desktop/mobile viewports. Browser fixture data is not production evidence. The cumulative collector requires Ethernet capture and the `tcpdump` package; it does not start correctly on an unsupported capture link type, and reports stale coverage rather than inventing totals.
+# Device path inspector and operations
+
+Open **Devices → Inspect** for active Mihomo connections, rule matches and the actual outlet chain. CN fast-path and Mihomo ingress counters cover eligible IPv4 traffic seen on Debian since the active ruleset was loaded. An ingress count does not prove that a connection succeeded. Traffic that bypasses Debian is outside that scope.
+
+The status ribbon shows the latest Merlin report and most recent successful policy application separately. Recovery progress is derived from Merlin's own reported state. Snapshot and restore are available in the operations bar. Restore preview blocks any change that would restart Mihomo. Diagnostic export contains an allowlisted summary and audit event types.
+
+![Device inspection with sample data](device-inspector.jpg)
