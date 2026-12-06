@@ -325,7 +325,31 @@ deviceSort.className='control';deviceSortLabel.append(deviceSortText,deviceSort)
 function sortDevices(){
  const list=$('deviceList'),collator=new Intl.Collator(lang==='zh'?'zh-CN':'en',{numeric:true,sensitivity:'base'});
  const value=row=>deviceSort.value==='ip'?row.querySelector('small').textContent:deviceSort.value==='policy'?row.querySelector('select').value:row.querySelector('strong').textContent;
- [...list.children].filter(row=>row.classList.contains('device')).sort((a,b)=>collator.compare(value(a),value(b))).forEach(row=>list.append(row));
+ const rows=[...list.querySelectorAll('.device')].sort((a,b)=>collator.compare(value(a),value(b)));
+ if(!rows.length)return;
+ const active=document.activeElement;
+ deviceObserver.disconnect();
+ const sections=[];
+ const groups=lang==='zh'
+  ? [['dedicated','重要设备专线'],['subscription','普通设备订阅'],['','未分组']]
+  : [['dedicated','Dedicated devices'],['subscription','Subscription devices'],['','Ungrouped']];
+ for(const [key,name] of groups){
+  const members=rows.filter(row=>(row.querySelector('[data-group]')?.value||'')===key);
+  const section=document.createElement('section'),heading=document.createElement('h3');
+  section.className='device-group';
+  heading.textContent=`${name} (${members.length})`;
+  section.append(heading,...members);
+  if(!members.length){
+   const emptyState=document.createElement('p');
+   emptyState.className='muted';
+   emptyState.textContent=lang==='zh'?'暂无设备':'No devices';
+   section.append(emptyState);
+  }
+  sections.push(section);
+ }
+ list.replaceChildren(...sections);
+ if(list.contains(active))active.focus({preventScroll:true});
+ deviceObserver.observe(list,{childList:true});
 }
 function labelDeviceSort(){
  const value=deviceSort.value||localStorage.getItem('gateway-device-sort')||'name';
@@ -362,6 +386,7 @@ function mountDeviceGroups(){
    checkbox.checked=false;
   }
   destination.value='skip';
+  sortDevices();
  });
  batch.append(batchTitle,destination);
  outlets.append(batch);
@@ -411,17 +436,21 @@ function mountDeviceGroups(){
    }
    previous=group.value;
    model.settings.device_groups??={dedicated:[],subscription:[]};
+   sortDevices();
   });
   label.append(title,group);
   const controls=document.createElement('div');
-  controls.className='field';
+  controls.className='device-controls';
   mode.setAttribute('aria-label',lang==='zh'?'设备代理模式':'Device proxy mode');
   mode.before(controls);
   const pickLabel=document.createElement('label'),pick=document.createElement('input');
   pick.type='checkbox';
   pick.dataset.groupPick='';
-  pickLabel.append(pick,lang==='zh'?' 批量移动':' Select for move');
-  controls.append(mode,label,pickLabel);
+  pick.setAttribute('aria-label',`${lang==='zh'?'选中':'Select'} ${mode.closest('.device').querySelector('strong').textContent}`);
+  pickLabel.className='device-pick';
+  pickLabel.append(pick);
+  mode.closest('.device').prepend(pickLabel);
+  controls.append(mode,label);
  }
 }
 const syncDeviceModes=sync;
@@ -438,4 +467,32 @@ const deviceObserver=new MutationObserver(()=>{deviceObserver.disconnect();mount
 deviceObserver.observe($('deviceList'),{childList:true});
 document.querySelectorAll('[data-lang]').forEach(button=>button.addEventListener('click',()=>queueMicrotask(labelDeviceSort)));
 labelDeviceSort();
-</script></body></html>
+</script>
+<style>
+#deviceList{display:block;margin-top:1.25rem}
+.device-group{margin:0 0 1.5rem;padding:0;border:0;border-radius:0}
+.device-group h3{font-size:14px;margin:0;padding:.65rem .75rem;background:var(--soft);border-bottom:1px solid var(--line)}
+.device-group .device{grid-template-columns:28px minmax(0,1fr) minmax(240px,360px);align-items:center;padding:.65rem .75rem}
+.device-group .device-controls{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;align-items:end}
+.device-group .device-pick{display:grid;place-items:center;min-height:36px}
+.device-group>p{margin:.65rem .75rem}
+.shell.page{max-width:1480px}
+.shell.page section:not(.device-group){border-radius:8px}
+.section-head{align-items:center;flex-wrap:wrap}
+.section-head h2{margin:0;letter-spacing:-.015em}
+.control:focus-visible,.device-pick input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.table-wrap th,.table-wrap td{padding-block:10px}
+.table-wrap tbody tr:focus-within{background:#f1f5fc}
+.savebar{border-radius:8px 8px 0 0}
+.savebar .primary{min-inline-size:120px}
+.nav a:focus-visible{outline-offset:-3px}
+@media(max-width:760px){
+ .shell.page{padding-inline:12px}
+ .section-head{gap:8px}
+ .savebar{padding:8px 12px}
+}
+@media(max-width:640px){
+ .device-group .device{grid-template-columns:28px minmax(0,1fr);gap:.5rem}
+ .device-group .device-controls{grid-column:2}
+}
+</style></body></html>
