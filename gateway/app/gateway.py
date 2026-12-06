@@ -505,6 +505,11 @@ def apply_settings_locked(settings):
     new_config = open(candidate, encoding="utf-8").read()
     settings_changed = settings != old_settings
     config_changed = new_config != old_config
+    group_outlets = ("DEVICE-DEDICATED", "DEVICE-SUBSCRIPTION")
+    selections = {}
+    if config_changed and old_settings.get("device_groups") is not None:
+        for outlet in group_outlets:
+            selections[outlet] = api(f"/proxies/{outlet}")["now"]
     backups = {}
     try:
         for source in (SETTINGS, CONFIG):
@@ -529,6 +534,10 @@ def apply_settings_locked(settings):
         if config_changed:
             subprocess.run(["systemctl", "restart", "mihomo"], check=True, timeout=20)
             wait_core()
+            if settings.get("device_groups") is not None:
+                for outlet, selected in selections.items():
+                    if selected in api(f"/proxies/{outlet}")["all"]:
+                        api(f"/proxies/{outlet}", "PUT", {"name": selected})
         if write_devices(settings):
             subprocess.run(["systemctl", "reload", "mihomo-gateway-firewall"], check=True, timeout=15)
     except Exception:
@@ -811,8 +820,10 @@ def select_proxy():
     if group is not None and group not in ("dedicated", "subscription"):
         raise ValueError("出口分组无效")
     outlet = f"DEVICE-{group.upper()}" if group else "PROXY"
-    api(f"/proxies/{outlet}", "PUT", {"name": name})
-    audit_event("proxy_select", f"出口切换为 {name}")
+    with open(APPLY_LOCK, "w", encoding="utf-8") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        api(f"/proxies/{outlet}", "PUT", {"name": name})
+        audit_event("proxy_select", f"{outlet} → {name}")
     return jsonify(ok=True)
 
 
