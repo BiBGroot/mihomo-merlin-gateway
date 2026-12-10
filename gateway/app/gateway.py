@@ -704,7 +704,8 @@ def health():
     checks["policy_route"] = "fwmark 0x1 lookup 100" in rules and "local default dev lo" in routes
     table = subprocess.run(["nft", "list", "table", "inet", "mihomo_gateway"], capture_output=True, text=True, timeout=3).stdout
     checks["tproxy_rules"] = all(f"tproxy ip to :{port}" in table for port in (7895, 7896))
-    for domain in ("qq.com", "github.com"):
+    domains = () if request.args.get("scope") == "local" else ("qq.com", "github.com")
+    for domain in domains:
         result = subprocess.run(["dig", "@127.0.0.1", "-p", "1053", domain, "A", "+short", "+tries=1", "+time=1"], capture_output=True, text=True, timeout=2)
         checks["dns_" + domain] = result.returncode == 0 and any(re.fullmatch(r"\d+\.\d+\.\d+\.\d+", line) for line in result.stdout.splitlines())
     ok = all(checks.values())

@@ -30,3 +30,7 @@ Open **Devices → Inspect** for active Mihomo connections, rule matches and the
 The status ribbon shows the latest Merlin report and most recent successful policy application separately. Recovery progress is derived from Merlin's own reported state. Snapshot and restore are available in the operations bar. Restore preview blocks any change that would restart Mihomo. Diagnostic export contains an allowlisted summary and audit event types.
 
 ![Device inspection with sample data](device-inspector.jpg)
+
+## Router health and fail-open
+
+Merlin uses `/health?scope=local` for fail-open decisions. This checks gateway services, controller, listeners, nftables and policy routing. The full `/health` endpoint also probes remote DNS names for diagnostics. While the installed routing and DNS rules are intact, the first failed health or policy request is logged and existing steering stays active. A second consecutive failed reconciliation withdraws steering. Recovery retains the three-success gate. Router logs include curl status, HTTP status, elapsed time and available failed checks for health failures.
