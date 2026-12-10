@@ -33,4 +33,6 @@ The status ribbon shows the latest Merlin report and most recent successful poli
 
 ## Router health and fail-open
 
+When withdrawing steering, Merlin removes its DNS redirection rules and uses `/usr/sbin/conntrack` when available to delete only selected clients' TCP and UDP DNS flows translated to the gateway's port 1053. Other connection state stays in place.
+
 Merlin uses `/health?scope=local` for fail-open decisions. This checks gateway services, controller, listeners, nftables and policy routing. The full `/health` endpoint also probes remote DNS names for diagnostics. While the installed routing and DNS rules are intact, the first failed health or policy request is logged and existing steering stays active. A second consecutive failed reconciliation withdraws steering. Recovery retains the three-success gate. Router logs include curl status, HTTP status, elapsed time and available failed checks for health failures.
